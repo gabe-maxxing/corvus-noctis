@@ -98,6 +98,7 @@ pub struct Shell {
     receiving: bool,
     reply: [u8; 2048],
     reply_len: usize,
+    reply_overflow: bool,
     now_ms: u64,
     deadline: u64,
     pub dio_online: bool,
@@ -122,7 +123,7 @@ impl Shell {
     pub const fn new() -> Shell {
         Shell { line: [0; 256], length: 0, previous_was_cr: false,
             llm_mode: false, waiting: false, receiving: false, reply: [0; 2048],
-            reply_len: 0, now_ms: 0, deadline: 0, dio_online: false, unknown: 0,
+            reply_len: 0, reply_overflow: false, now_ms: 0, deadline: 0, dio_online: false, unknown: 0,
             history: [[0; 256]; HISTORY], history_lens: [0; HISTORY], history_count: 0,
             history_cursor: 0, draft: [0; 256], draft_len: 0, nest: Nest::new(), escape_deadline: 0, escape: 0, sleeping: None, evaluator: crowc::CrowC::new(), source: [0; 1024], source_len: 0, graphics: platform::render }
     }
@@ -343,7 +344,7 @@ impl Shell {
             }
             print("^C\n"); self.prompt(); return;
         }
-        if byte == 0x1e { self.receiving = true; self.reply_len = 0; return; }
+        if byte == 0x1e { self.receiving = true; self.reply_len = 0; self.reply_overflow = false; return; }
         if self.receiving {
             if byte == 0x1f {
                 nest::count(Unit::Bridge);
@@ -352,18 +353,24 @@ impl Shell {
                 if reply == "DIO_STATUS ready" || reply == "DIO_STATUS offline" {
                     self.dio_online = reply == "DIO_STATUS ready";
                 } else if reply.starts_with("NEST_") {
-                    self.nest.receive(reply);
+                    if !self.reply_overflow { self.nest.receive(reply); }
                 } else if self.waiting {
                     self.waiting = false;
                     self.dio_online = !reply.starts_with("Diogenes offline:");
                     print(reply); print("\n"); self.prompt();
                 }
-            } else if (byte == b'\n' || (b' '..=b'~').contains(&byte)) && self.reply_len < self.reply.len() {
-                self.reply[self.reply_len] = byte; self.reply_len += 1;
+            } else if byte == b'\n' || (b' '..=b'~').contains(&byte) {
+                if let Some(slot) = self.reply.get_mut(self.reply_len) {
+                    *slot = byte; self.reply_len += 1;
+                } else { self.reply_overflow = true; }
             }
             return;
         }
         if self.waiting || self.sleeping.is_some() { return; }
+        if self.escape == 1 && self.nest.page != Page::Closed && !matches!(byte, b'[' | b'O') {
+            self.escape = 0;
+            self.nest_action(Action::Back);
+        }
         if self.escape != 0 {
             match (self.escape, byte) {
                 (1, b'[' | b'O') => self.escape = 2,

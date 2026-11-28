@@ -145,4 +145,21 @@ fn shell_contract() {
     input(&mut s,b"q\r"); take(); s.tick(300_000);
     assert!(take().contains("unknown, ask dio"));
     input(&mut s,b"qq"); take();
+
+    s.run_as_typed("nest"); take();
+    let rows = (0..15).map(|n| format!("1.0 0.9 host-{n}")).collect::<Vec<_>>().join("\n");
+    // A clipped serial frame cannot install a partial snapshot.
+    let overflow = format!("\x1eNEST_LIST 4\n{}{}junk\x1f", rows, " ".repeat(2048));
+    input(&mut s, overflow.as_bytes()); assert_eq!(s.nest.len(), 6);
+    input(&mut s, format!("\x1eNEST_LIST 4\n{rows}\x1f").as_bytes()); take();
+    assert_eq!(s.nest.len(), 21);
+    for _ in 0..2 {
+        let next = s.nest.hit(700,550).unwrap();
+        s.nest_action(next); take();
+    }
+    input(&mut s,b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B");
+    assert!(take().contains("> host-14"));
+    let previous = s.nest.hit(525,550).unwrap();
+    s.nest_action(previous); assert!(take().contains("> host-2"));
+    input(&mut s,b"\r\x1bq"); assert!(take().ends_with("corvus> "));
 }

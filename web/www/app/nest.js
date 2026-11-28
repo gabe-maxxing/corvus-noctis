@@ -4,9 +4,13 @@ import { hasWebGPU, webLLM, withTimeout } from "./dio.js";
 var model = "SmolLM2-135M-Instruct-q0f16-MLC";
 var engine = null;
 var fields = ["WHAT", "WHY", "STOP"];
-var value = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9'/-]{0,22}[,.]?( [A-Za-z0-9][A-Za-z0-9'/-]{0,22}[,.]?){0,16}$" };
-var schema = { type: "object", properties: { WHAT: value, WHY: value, STOP: value },
-  required: fields, additionalProperties: false };
+var word = "[A-Za-z0-9][A-Za-z0-9'/-]{0,22}[,.]?";
+var stems = { WHAT: "It may", WHY: "It may spend CPU time", STOP: "Stopping it could" };
+var schema = { type: "object", properties: {}, required: fields, additionalProperties: false };
+fields.forEach(function (key) {
+  schema.properties[key] = { type: "string", pattern: "^(" + stems[key] + "( " + word +
+    "){1,13}|Unknown from the name[.])$" };
+});
 
 function messages(op, name, context) {
   var question = op === "GUESS" ?
@@ -14,7 +18,7 @@ function messages(op, name, context) {
     "STOP describes what could happen if it exits. Use one short sentence per field, at most 20 words. Say when uncertain." :
     "You are Dio, the task viewer's local assistant. Explain this process and its cost in two short sentences. Use the supplied context.";
   var subject = op === "GUESS" ? "Process name: " + JSON.stringify(name) +
-    ". WHAT does it do? WHY could it consume CPU? STOP: what could break if it exits?" :
+    ". WHAT describes its purpose, WHY describes processing work, STOP describes the likely effect of termination." :
     JSON.stringify({ process: name, context: context });
   return [{ role: "system", content: question }, { role: "user", content: subject }];
 }

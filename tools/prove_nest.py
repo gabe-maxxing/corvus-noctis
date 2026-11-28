@@ -9,6 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from proof_image import png
 from prove_pointer import KERNEL, PROOF, PROMPT, ROOT, Qmp, read_until
 
 FOOTER = b"Esc/q back\r\n"
@@ -50,7 +51,9 @@ def main():
                 if b"(AI guess)" not in detail:
                     detail = read_until(vm.stdout, FOOTER, timeout=48)
                 assert b"(AI guess)" in detail
-            qmp.call("screendump", filename=str(PROOF / "nest-live.ppm"))
+            screenshot = PROOF / "nest-live.ppm"
+            qmp.call("screendump", filename=str(screenshot))
+            screenshot.with_suffix(".png").write_bytes(png(screenshot))
             print(detail[detail.index(name+b"\r\nWHAT"):].decode().strip())
             if args.ask:
                 vm.stdin.write(b"\r")
