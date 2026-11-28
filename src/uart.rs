@@ -21,6 +21,7 @@ fn hardware_receive() -> Option<u8> {
         if UART_FLAGS.read_volatile() & RX_EMPTY != 0 {
             None
         } else {
+            crate::shell::nest::count(crate::shell::nest::Unit::Serial);
             Some(UART_DATA.read_volatile() as u8)
         }
     }

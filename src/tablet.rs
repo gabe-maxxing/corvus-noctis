@@ -228,6 +228,7 @@ impl Tablet {
             if pending != 0 {
                 write(self.base, INTERRUPT_ACK, pending);
             }
+            crate::shell::nest::count(crate::shell::nest::Unit::Pointer);
             Some(event)
         }
     }

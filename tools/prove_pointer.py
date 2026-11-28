@@ -165,6 +165,16 @@ def main():
         status = b"".join(pixels[(y*WIDTH+650)*3:(y*WIDTH+780)*3] for y in range(574,600))
         assert bytes.fromhex("8bd19c") in status, "ready status must be painted green"
         print("PASS: all four physical controls, conversation escape and ready status pixels")
+        vm.stdin.write(b"nest\r"); vm.stdin.flush()
+        guest = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"> shell" in guest and b"dio bridge" in guest
+        vm.stdin.write(b"\x1b[B\r"); vm.stdin.flush()
+        detail = read_until(vm.stdout, b"Esc/q back\r\n")
+        if b"WHAT  " not in detail: detail += read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"ramfb\r\nWHAT" in detail and b"WHY" in detail and b"STOP" in detail
+        vm.stdin.write(b"qq"); vm.stdin.flush()
+        read_until(vm.stdout, PROMPT)
+        print("PASS: Nest keyboard navigation, subsystem ticks and serial shell return")
         for name in ["0-splash", "1-boot", "4-buttons-status"]: record(PROOF / (name + ".ppm"))
     finally:
         vm.terminate()

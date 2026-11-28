@@ -8,7 +8,13 @@ pub mod platform;
 #[path = "crowc.rs"]
 mod crowc;
 
-const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
+#[path = "nest.rs"]
+pub mod nest;
+#[path = "nest_kb.rs"]
+pub mod nest_kb;
+use nest::{Action, Nest, Page, Unit};
+
+const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "nest", "calc", "dio", "history", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
 const HISTORY: usize = 16;
 
 /// One row of Levenshtein state; bounded by the command vocabulary.
@@ -41,7 +47,7 @@ fn command(line: &str) -> bool {
     let line = line.trim();
     match line {
         "" => {}
-        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
+        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history  nest\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
         "about" => print("Corvus OS 0.2 | Rust bare metal | QEMU virt | ramfb + virtio-tablet\n"),
         "crow" => banner(),
         "clear" => print("\x1b[2J\x1b[H"),
@@ -102,6 +108,8 @@ pub struct Shell {
     history_cursor: usize,
     draft: [u8; 256],
     draft_len: usize,
+    pub nest: Nest,
+    escape_deadline: u64,
     escape: u8,
     sleeping: Option<u64>,
     evaluator: crowc::CrowC,
@@ -116,7 +124,7 @@ impl Shell {
             llm_mode: false, waiting: false, receiving: false, reply: [0; 2048],
             reply_len: 0, now_ms: 0, deadline: 0, dio_online: false, unknown: 0,
             history: [[0; 256]; HISTORY], history_lens: [0; HISTORY], history_count: 0,
-            history_cursor: 0, draft: [0; 256], draft_len: 0, escape: 0, sleeping: None, evaluator: crowc::CrowC::new(), source: [0; 1024], source_len: 0, graphics: platform::render }
+            history_cursor: 0, draft: [0; 256], draft_len: 0, nest: Nest::new(), escape_deadline: 0, escape: 0, sleeping: None, evaluator: crowc::CrowC::new(), source: [0; 1024], source_len: 0, graphics: platform::render }
     }
 
     fn prompt(&self) {
@@ -125,7 +133,12 @@ impl Shell {
 
     /// Called from the event loop; never block pointer input on a host model.
     pub fn tick(&mut self, now_ms: u64) {
+        if now_ms != self.now_ms { nest::count(Unit::Timer); }
         self.now_ms = now_ms;
+        if self.escape == 1 && self.nest.page != Page::Closed && now_ms >= self.escape_deadline {
+            self.escape = 0;
+            self.nest_action(Action::Back);
+        }
         if self.sleeping.is_some_and(|until| now_ms >= until) {
             self.sleeping = None; self.prompt();
         }
@@ -152,6 +165,7 @@ impl Shell {
         let output: fn(&str) = crate::uart::protocol;
         #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
         let output: fn(&str) = print;
+        nest::count(Unit::Bridge);
         output("\x1eDIO "); output(text); output("\n");
     }
 
@@ -223,6 +237,7 @@ impl Shell {
         let (name, args) = text.split_once(' ').unwrap_or((text, ""));
         let args = args.trim();
         match name {
+            "nest" if args.is_empty() => { self.unknown = 0; self.nest.open(); return; }
             "time" | "uptime" => {
                 let mut digits = [0; 20]; print("uptime: ");
                 print(calc::format(platform::clock(self.now_ms).min(i64::MAX as u64) as i64, &mut digits));
@@ -256,13 +271,13 @@ impl Shell {
                 if let Some((count, command)) = args.split_once(' ') {
                     if let Ok(n @ 1..=32) = count.parse::<usize>() {
                         let first = command.trim().split_ascii_whitespace().next().unwrap_or("");
-                        if !["repeat", "sleep", "dio"].contains(&first) && !first.starts_with('?') && !first.is_empty() {
+                        if !["repeat", "sleep", "dio", "nest"].contains(&first) && !first.starts_with('?') && !first.is_empty() {
                             for _ in 0..n { self.dispatch(command.trim()); }
                             return;
                         }
                     }
                 }
-                print("usage: repeat <1-32> <command>; no nested repeat, sleep or dio\n"); return;
+                print("usage: repeat <1-32> <command>; no nested repeat, sleep, nest or dio\n"); return;
             }
             _ => {}
         }
@@ -285,6 +300,7 @@ impl Shell {
     }
 
     fn submit(&mut self) {
+        nest::count(Unit::Shell);
         self.remember();
         print("\n");
         let mut copy = [0u8; 128];
@@ -305,7 +321,12 @@ impl Shell {
             }
         }
         self.length = 0;
-        if !self.waiting && self.sleeping.is_none() { self.prompt(); }
+        if self.nest.page == Page::Closed && !self.waiting && self.sleeping.is_none() { self.prompt(); }
+    }
+
+    pub fn nest_action(&mut self, action: Action) {
+        self.nest.act(action);
+        if self.nest.page == Page::Closed { self.prompt(); }
     }
 
     pub fn feed(&mut self, byte: u8) {
@@ -316,11 +337,15 @@ impl Shell {
             self.length = 0;
             self.previous_was_cr = false;
             self.escape = 0;
+            if self.nest.page != Page::Closed {
+                self.nest_action(Action::Back); return;
+            }
             print("^C\n"); self.prompt(); return;
         }
         if byte == 0x1e { self.receiving = true; self.reply_len = 0; return; }
         if self.receiving {
             if byte == 0x1f {
+                nest::count(Unit::Bridge);
                 self.receiving = false;
                 let reply = core::str::from_utf8(&self.reply[..self.reply_len]).unwrap_or("Invalid host reply.");
                 if reply == "DIO_STATUS ready" || reply == "DIO_STATUS offline" {
@@ -339,8 +364,8 @@ impl Shell {
         if self.escape != 0 {
             match (self.escape, byte) {
                 (1, b'[' | b'O') => self.escape = 2,
-                (2, b'A') => { self.escape = 0; self.recall(true); }
-                (2, b'B') => { self.escape = 0; self.recall(false); }
+                (2, b'A') => { self.escape = 0; if self.nest.page == Page::Closed { self.recall(true); } else { self.nest_action(Action::Up); } }
+                (2, b'B') => { self.escape = 0; if self.nest.page == Page::Closed { self.recall(false); } else { self.nest_action(Action::Down); } }
                 (2, b'0'..=b'9' | b';') => {},
                 _ => self.escape = 0,
             }
@@ -351,8 +376,20 @@ impl Shell {
             return;
         }
         self.previous_was_cr = byte == b'\r';
+        if byte == 0x1b {
+            self.escape = 1;
+            self.escape_deadline = self.now_ms.saturating_add(80);
+            return;
+        }
+        if self.nest.page != Page::Closed {
+            match byte {
+                b'q' => self.nest_action(Action::Back),
+                b'\r' | b'\n' => self.nest_action(Action::Enter),
+                _ => {}
+            }
+            return;
+        }
         match byte {
-            0x1b => self.escape = 1,
             b'\t' => self.complete(),
             b'\n' | b'\r' => self.submit(),
             8 | 127 if self.length > 0 => {

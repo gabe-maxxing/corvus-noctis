@@ -201,6 +201,7 @@ impl Console {
     /// Accepts the same byte stream as the serial port, including the small
     /// set of ANSI sequences the shell emits (colour and clear screen).
     pub fn write_byte(&mut self, byte: u8) {
+        crate::shell::nest::count(crate::shell::nest::Unit::Display);
         match self.escape {
             Escape::Start => {
                 self.escape = if byte == b'[' { Escape::Params } else { Escape::None };
