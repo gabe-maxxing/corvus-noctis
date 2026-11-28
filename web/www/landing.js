@@ -104,7 +104,7 @@
   var SHOTS = {
     safariShare: mock("Safari", 'corvus-noctis …<div class="bar"><span>‹</span><span>›</span><span class="hl">⬆︎</span><span>📖</span><span>⧉</span></div>'),
     shareSheet: mock("Share", '<div>Copy</div><div>Add to Reading List</div><div class="hl">＋ Add to Home Screen</div><div>Find on Page</div>'),
-    homeScreen: mock("Home Screen", '<div class="appgrid"><span><i></i>Notes</span><span><i></i>Photos</span><span><img src="icons/apple-touch-icon-120x120.png" alt="" class="hl">Corvus</span><span><i></i>Music</span></div>'),
+    homeScreen: mock("Home Screen", '<div class="appgrid"><span><i></i>Notes</span><span><i></i>Photos</span><span><img src="https://corvus.gent/assets/brand/apple-touch-icon-120x120-52bs33td.png" alt="" class="hl">Corvus</span><span><i></i>Music</span></div>'),
     androidMenu: mock("Chrome", '<div style="text-align:right" class="hl">⋮</div><div>New tab</div><div>Bookmarks</div><div class="hl">Add to Home screen / Install app</div>'),
     macDownload: mock("Downloads", '<div class="hl">🗜 Corvus-mac.zip</div><div style="color:#777">double-click to unzip → Corvus.app</div>'),
     macDrag: mock("Finder", '<div><span class="hl">🐦 Corvus.app</span> &nbsp;→&nbsp; 📁 Applications</div>'),
@@ -115,8 +115,8 @@
     smartscreen: mock("Windows protected your PC", '<div>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</div><div class="hl" style="display:inline-block;margin-top:6px">More info</div> → <span class="btnm hl">Run anyway</span>'),
     winget: mock("Corvus OS", 'Corvus needs QEMU, a free virtual machine.<br>Install it now with winget? [Y/n] <span class="hl">y</span>', true),
     linuxTerm: mock("Terminal", '$ <span class="hl">curl -fsSL …/install.sh | sh</span><br>corvus installing QEMU…<br>corvus now run: corvus', true),
-    splash: real("guide/splash.png", "The Corvus boot splash with the crow and its lantern"),
-    console: real("guide/console.png", "The Corvus console after typing calc (2 + 3) * 4"),
+    splash: real("https://corvus.gent/assets/site/splash-86vifk8b.png", "The Corvus boot splash with the crow and its lantern"),
+    console: real("https://corvus.gent/assets/site/console-s38gvma8.png", "The Corvus console after typing calc (2 + 3) * 4"),
   };
 
   // ---- guides ------------------------------------------------------------

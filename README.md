@@ -1,8 +1,8 @@
 <a href="https://gabe-maxxing.github.io/corvus-noctis/">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gabe-maxxing/gabe-maxxing/main/assets/corvus-flight-dark.gif">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gabe-maxxing/gabe-maxxing/main/assets/corvus-flight-light.gif">
-    <img align="right" src="https://raw.githubusercontent.com/gabe-maxxing/gabe-maxxing/main/assets/corvus-flight-light.gif" width="144" alt="Corvus in flight">
+    <source media="(prefers-color-scheme: dark)" srcset="https://corvus.gent/assets/readme/corvus-flight-dark-80pp2m08.gif">
+    <source media="(prefers-color-scheme: light)" srcset="https://corvus.gent/assets/readme/corvus-flight-light-bzh525b8.gif">
+    <img align="right" src="https://corvus.gent/assets/readme/corvus-flight-light-bzh525b8.gif" width="144" alt="Corvus in flight">
   </picture>
 </a>
 
@@ -10,10 +10,10 @@
 
 <p><b>An operating system you can talk to.</b> Written from scratch in Rust in the spirit of TempleOS: immediate, playful, and live all the way down. Boot it, tap it, type to it.</p>
 
-[![CI](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml/badge.svg)](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml)
-[![Pages](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/pages.yml/badge.svg)](https://gabe-maxxing.github.io/corvus-noctis/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-5b3f8c)](LICENSE)
-[![Rust no_std](https://img.shields.io/badge/rust-no__std%20ARM64-ffd166)](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)
+[![CI](https://corvus.gent/assets/site/badge-09dcxjhj.svg)](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml)
+[![Pages](https://corvus.gent/assets/site/badge-dd7rh0fd.svg)](https://gabe-maxxing.github.io/corvus-noctis/)
+[![License: MIT](https://corvus.gent/assets/readme/badge-badge-license-mit-5b3f8c-awroknwx.svg)](LICENSE)
+[![Rust no_std](https://corvus.gent/assets/readme/badge-badge-rust-no-std-arm64-ffd166-wox51mgw.svg)](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)
 
 **[▶ Try it in your browser](https://gabe-maxxing.github.io/corvus-noctis/)** · [Download](https://github.com/gabe-maxxing/corvus-noctis/releases/tag/nightly) · [Corvus](https://corvus.gent) · [#jointhearmy](https://x.com/gabe_maxxing)
 
