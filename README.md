@@ -99,7 +99,7 @@ and viewer redraws, tablet events, UART input bytes, observed timer ticks,
 and bridge messages. These are activity counts. In an interactive
 `cargo run --release` session the Python bridge also samples `ps` on macOS
 or Linux, ranks by %CPU, and appends up to 15 rows with %CPU and %MEM.
-Only executable names and those two measurements cross the serial link.
+The bridge also reports the local clock and, when available on macOS, the battery percentage.
 
 Opening a known entry immediately shows WHAT, WHY and STOP. Unknown names
 can use a local Ollama model. Run `ollama pull gemma3:270m` once, or set

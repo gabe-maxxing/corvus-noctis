@@ -89,6 +89,10 @@ pub struct Nest {
     sort: Sort,
     seed: u32,
     tagline: &'static str,
+    now: u64,
+    env_poll: u64,
+    clock_sample: Option<(u32, u64)>,
+    pub battery: Option<u8>,
     list_id: u32,
     awaiting_list: bool,
     query_id: u32,
@@ -107,6 +111,10 @@ impl Nest {
             sort: Sort::Snapshot,
             seed: 1,
             tagline: "",
+            now: 0,
+            env_poll: 0,
+            clock_sample: None,
+            battery: None,
             list_id: 0,
             awaiting_list: false,
             query_id: 0,
@@ -117,6 +125,9 @@ impl Nest {
     }
 
     pub fn open(&mut self, now: u64) {
+        self.now = now;
+        self.battery = None;
+        self.clock_sample = None;
         self.sort = Sort::Snapshot;
         self.tagline = self.pick_tagline(now);
         self.page = Page::List;
@@ -193,6 +204,7 @@ impl Nest {
         self.reorder(0);
         self.list_id = self.list_id.wrapping_add(1);
         self.awaiting_list = true;
+        self.env_poll = self.now.saturating_add(30_000);
         nest_request("LIST", self.list_id, "", &[]);
     }
 
@@ -208,6 +220,27 @@ impl Nest {
             return;
         }
         match op {
+            "NEST_ENV" if self.list_id == id => {
+                let Some((seconds, percent)) = data.split_once(' ') else {
+                    return;
+                };
+                let Ok(seconds @ 0..=86_399) = seconds.parse() else {
+                    return;
+                };
+                let battery = match percent {
+                    "-" => None,
+                    number => match number.parse() {
+                        Ok(n @ 0..=100) => Some(n),
+                        _ => return,
+                    },
+                };
+                let changed = self.host_minute() != Some(seconds / 60) || self.battery != battery;
+                self.clock_sample = Some((seconds, self.now));
+                self.battery = battery;
+                if !changed || self.awaiting_list {
+                    return;
+                }
+            }
             "NEST_LIST" if self.awaiting_list && self.list_id == id => {
                 let Some(snapshot) = Snapshot::parse(data) else {
                     return;
@@ -234,13 +267,46 @@ impl Nest {
         self.render();
     }
 
+    pub fn host_minute(&self) -> Option<u32> {
+        let (seconds, sampled_at) = self.clock_sample?;
+        Some(
+            (((u64::from(seconds) + self.now.saturating_sub(sampled_at) / 1000) % 86_400) / 60)
+                as u32,
+        )
+    }
+
+    pub fn environment(&self, mut emit: impl FnMut(&str)) {
+        if let Some(minute) = self.host_minute() {
+            let two_digits = |n: u32| [b'0' + (n / 10) as u8, b'0' + (n % 10) as u8];
+            emit(core::str::from_utf8(&two_digits(minute / 60)).unwrap_or(""));
+            emit(":");
+            emit(core::str::from_utf8(&two_digits(minute % 60)).unwrap_or(""));
+        }
+        if let Some(percent) = self.battery {
+            emit("  Battery ");
+            emit(calc::format(percent.into(), &mut [0; 20]));
+            emit("%");
+        }
+    }
+
     pub fn tick(&mut self, now: u64) -> bool {
+        if self.page == Page::Closed {
+            return false;
+        }
+        let minute = self.host_minute();
+        self.now = now;
+        if now >= self.env_poll {
+            self.env_poll = now.saturating_add(30_000);
+            nest_request("ENV", self.list_id, "", &[]);
+        }
+        let clock_changed = minute != self.host_minute();
         if self.deadline.is_some_and(|end| now >= end) {
             self.deadline = None;
-            self.render();
-            return true;
+        } else if !clock_changed {
+            return false;
         }
-        false
+        self.render();
+        true
     }
 
     fn query(&mut self, op: &str, now: u64) {
@@ -474,7 +540,9 @@ impl Nest {
         emit(BANNER);
         emit("NEST  /  ");
         emit(self.source());
-        emit("  /  ticks or host %CPU / %MEM\n\n");
+        emit("  /  ticks or host %CPU / %MEM  ");
+        self.environment(&mut emit);
+        emit("\n\n");
         match self.page {
             Page::List => {
                 for index in self.first()..self.len().min(self.first() + VISIBLE) {

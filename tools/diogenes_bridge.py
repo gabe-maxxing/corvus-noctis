@@ -6,6 +6,7 @@ import os
 import math
 from pathlib import Path
 import queue
+import re
 import select
 import subprocess
 import time
@@ -142,6 +143,22 @@ def process_snapshot():
     return b"\n".join(f"{cpu:.1f} {mem:.1f} ".encode() + name for cpu, mem, name in rows[:15])
 
 
+def host_environment():
+    """Local seconds since midnight, and an optional macOS battery reading."""
+    percent = "-"
+    if sys.platform == "darwin":
+        try:
+            sample = subprocess.run(["pmset", "-g", "batt"], capture_output=True,
+                                    text=True, check=True, timeout=2)
+            match = re.search(r"\b(\d{1,3})%", sample.stdout)
+            if match and int(match[1]) <= 100:
+                percent = match[1]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    now = time.localtime()
+    return f"{now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec} {percent}".encode()
+
+
 class Protocol:
     """Bounded streaming parser; request delimiters may cross pipe reads."""
     def __init__(self, request, boot=None, nest=None):
@@ -198,8 +215,8 @@ class Bridge:
         fields = frame.split(b" ", 2)
         if len(fields) < 2 or not fields[1].isdigit() or len(fields[1]) > 10:
             return
-        if len(fields) == 2 and fields[0] == b"LIST":
-            self.enqueue(self.snapshots, fields[1])
+        if len(fields) == 2 and fields[0] in (b"LIST", b"ENV"):
+            self.enqueue(self.snapshots, fields)
         elif len(fields) == 3 and fields[0] in (b"GUESS", b"MORE"):
             self.enqueue(self.nest_jobs, fields)
 
@@ -223,10 +240,12 @@ class Bridge:
 
     def snapshot_worker(self):
         while True:
-            tag = self.snapshots.get()
-            snapshot = process_snapshot()
+            op, tag = self.snapshots.get()
+            response = b"\x1eNEST_ENV " + tag + b"\n" + host_environment() + b"\x1f"
+            if op == b"LIST":
+                response += b"\x1eNEST_LIST " + tag + b"\n" + process_snapshot() + b"\x1f"
             try:
-                self.input(b"\x1eNEST_LIST " + tag + b"\n" + snapshot + b"\x1f")
+                self.input(response)
             except (OSError, ValueError):
                 return
 

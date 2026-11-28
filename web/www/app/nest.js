@@ -88,8 +88,13 @@ export function connectNest(corvus, status) {
 
   window.corvusNestRequest = function (op, id, name, context) {
     // Return to wasm before delivering a response. Serialize access to the GPU engine.
-    if (op === "LIST") {
-      if (snapshot) Promise.resolve().then(function () { corvus.nest_receive("NEST_LIST " + id + "\n" + snapshot); });
+    if (op === "LIST" || op === "ENV") {
+      Promise.resolve().then(function () {
+        var now = new Date();
+        var seconds = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+        corvus.nest_receive("NEST_ENV " + id + "\n" + seconds + " -");
+        if (op === "LIST") corvus.nest_receive("NEST_LIST " + id + "\n" + snapshot);
+      });
       return;
     }
     queue = queue.then(function () {

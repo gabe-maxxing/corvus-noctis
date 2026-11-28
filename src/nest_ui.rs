@@ -72,6 +72,11 @@ impl Console {
                     .draw(&mut self.fb);
         }
         self.big_text(view.source(), 350, 24, 1, TEXT);
+        let mut env_x = 350;
+        view.environment(|part| {
+            self.big_text(part, env_x, 42, 1, MUTED);
+            env_x += part.len() * 10;
+        });
         self.fb.fill(16, 64, WIDTH - 32, 2, PURPLE);
         self.nest_button(16, 126, "Back  Q");
         match view.page {

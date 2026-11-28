@@ -165,6 +165,9 @@ fn shell_contract() {
     input(&mut s,b"\r\x1bq"); assert!(take().ends_with("corvus> "));
     s.run_as_typed("nest"); take();
     input(&mut s,b"\x1eNEST_LIST 5\n9.9 0.1 zebra\n100.0 0.1 alpha\x1f"); take();
+    input(&mut s,b"\x1eNEST_ENV 5\n12777 5\x1f"); assert!(take().contains("03:32  Battery 5%"));
+    input(&mut s,b"\x1eNEST_ENV 4\n100 99\x1f"); assert_eq!(s.nest.battery, Some(5));
+    s.tick(303_000); assert_eq!(s.nest.host_minute(), Some(213)); take();
     input(&mut s,b"s"); assert_eq!(s.nest.name(0), "alpha"); assert_eq!(s.nest.sort_button(), "Sort CPU");
     let button = s.nest.hit(390,550).unwrap(); s.nest_action(button);
     assert_eq!((s.nest.name(0),s.nest.name(1)), ("alpha","zebra"));
