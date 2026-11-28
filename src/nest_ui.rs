@@ -2,10 +2,29 @@
 use super::*;
 use crate::shell::nest::{count, Nest, Page, Unit, FOOTER, ROW_HEIGHT, ROW_TOP, VISIBLE};
 use crate::shell::nest_kb::Badge;
+use embedded_graphics::primitives::{Circle, PrimitiveStyle};
+
+#[cfg(target_arch = "wasm32")]
+const LAUNCHER: (usize, usize, usize, usize) = (398, 48, 148, 62);
+#[cfg(not(target_arch = "wasm32"))]
+const LAUNCHER: (usize, usize, usize, usize) = (614, 56, 168, 46);
 
 impl Console {
+    pub fn hits_nest(x: usize, y: usize) -> bool {
+        let (left, top, w, h) = LAUNCHER;
+        (left..left + w).contains(&x) && (top..top + h).contains(&y)
+    }
+
+    pub fn nest_launcher(&mut self) {
+        let (x, y, w, h) = LAUNCHER;
+        self.fb.fill(x, y, w, h, PURPLE_DARK);
+        self.fb.fill(x, y, 4, h, GOLD);
+        self.big_text("NEST", x + (w - 80) / 2, y + (h - 40) / 2, 2, GOLD);
+    }
+
     pub fn restore_terminal(&mut self) {
-        self.draw_chrome(Frames::load().as_ref());
+        let logo = if self.has_logo { Frames::load() } else { None };
+        self.draw_chrome(logo.as_ref());
         for row in 0..ROWS {
             for col in 0..COLS {
                 self.draw_cell(row, col);
@@ -69,7 +88,12 @@ impl Console {
                     }
                     let info = view.info(index);
                     let name = view.name(index);
-                    self.big_text(&name[..name.len().min(35)], 38, y + 14, 1, TEXT);
+                    if name.len() > 35 {
+                        self.big_text(&name[..32], 38, y + 14, 1, TEXT);
+                        self.big_text("...", 358, y + 14, 1, MUTED);
+                    } else {
+                        self.big_text(name, 38, y + 14, 1, TEXT);
+                    }
                     let mut x = 405;
                     view.metric(index, &mut [0; 20], |text| {
                         self.big_text(text, x, y + 14, 1, TEXT);
@@ -80,7 +104,9 @@ impl Console {
                         Badge::Careful => GOLD,
                         Badge::System => PALETTE[12],
                     };
-                    self.fb.fill(608, y + 20, 10, 10, color);
+                    let _ = Circle::new(Point::new(606, (y + 17) as i32), 15)
+                        .into_styled(PrimitiveStyle::with_fill(rgb(color)))
+                        .draw(&mut self.fb);
                     self.big_text(info.badge.label(), 630, y + 14, 1, color);
                 }
                 self.nest_button(158, 146, "Refresh  R");
@@ -92,7 +118,14 @@ impl Console {
                 }
             }
             Page::Detail => {
-                self.nest_button(158, 198, "Ask dio  Enter");
+                self.nest_button(158, 198, "Ask dio    ");
+                // Return glyph for the ASCII bitmap font.
+                self.fb.fill(305, FOOTER + 19, 2, 12, GOLD);
+                self.fb.fill(292, FOOTER + 29, 15, 2, GOLD);
+                for i in 0..5 {
+                    self.fb.fill(291 + i, FOOTER + 29 - i, 2, 2, GOLD);
+                    self.fb.fill(291 + i, FOOTER + 29 + i, 2, 2, GOLD);
+                }
                 self.big_text(view.attribution(), 510, 26, 1, GOLD);
                 let [what, why, stop] = view.lines();
                 let name = view.name(view.selected);

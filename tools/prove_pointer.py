@@ -192,7 +192,24 @@ def main():
         vm.stdin.write(b"qq"); vm.stdin.flush()
         read_until(vm.stdout, PROMPT)
         print("PASS: Nest keyboard navigation, subsystem ticks and serial shell return")
-        for name in ["0-splash", "1-boot", "4-buttons-status"]: record(PROOF / (name + ".ppm"))
+        # The CI host may run Linux without UTM. Exercise the host wire format
+        # with a sample; prove_nest.py separately checks an actual live ps row.
+        nest_tap(675, 78)
+        launched = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"[pointer] NEST pressed" in launched and b"\x1eNEST LIST 2\n" in launched
+        vm.stdin.write(b"\x1eNEST_LIST 2\n95.0 1.2 QEMULauncher\x1f"); vm.stdin.flush()
+        host = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"QEMULauncher  95.0% / 1.2%" in host
+        for _ in range(6):
+            vm.stdin.write(b"\x1b[B"); vm.stdin.flush()
+            host = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"> QEMULauncher" in host
+        vm.stdin.write(b"\r"); vm.stdin.flush()
+        panel = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"WHAT  Runs a QEMU virtual machine for UTM." in panel and b"NEST GUESS" not in panel
+        qmp.call("screendump", filename=str(PROOF / "8-nest-qemu.ppm"))
+        print("PASS: launching Nest by tablet, arrowing to the QEMULauncher sample and opening its instant panel")
+        for name in ["0-splash", "1-boot", "4-buttons-status", "8-nest-qemu"]: record(PROOF / (name + ".ppm"))
     finally:
         vm.terminate()
         vm.wait()

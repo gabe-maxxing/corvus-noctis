@@ -38,6 +38,7 @@ impl Console {
         self.big_text("CORVUS NOCTIS", 154, 12, 3, GOLD);
         self.big_text("an operating system you can talk to.", 156, 78, 1, TEXT);
         for (i, color) in PALETTE.iter().enumerate() { self.fb.fill(560 + i * 14, 26, 12, 12, *color); }
+        self.nest_launcher();
         for (command, _) in BUTTONS { self.draw_button(command, false); }
         self.fb.fill(0, 154, WIDTH, 2, PURPLE);
         self.redraw_cursor(true);
@@ -54,6 +55,7 @@ impl Console {
     }
 
     pub fn hit_button(x: usize, y: usize) -> Option<&'static str> {
+        if Self::hits_nest(x,y) { return Some("nest"); }
         if Self::hits_help(x,y) { return Some("help"); }
         BUTTONS.iter().enumerate().skip(1).find(|(i,_)| x >= 16+i*196 && x < 196+i*196 && (112..148).contains(&y)).map(|(_,b)| b.0)
     }

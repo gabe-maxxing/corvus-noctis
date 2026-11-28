@@ -89,7 +89,7 @@ python3 tools/prove_pointer.py
 
 ## Nest task viewer
 
-Type `nest` to browse Corvus and the host from the same screen. Use ↑/↓ and
+Type `nest` or tap **NEST** to browse Corvus and the host from the same screen. Use ↑/↓ and
 Enter, or tap a row. Esc or `q` goes back one screen. `r` takes a fresh
 snapshot. The green, yellow and red badges describe the likely impact of
 stopping a task. All controls are read-only.

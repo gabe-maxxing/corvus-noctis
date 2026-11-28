@@ -112,6 +112,7 @@ impl Console {
             .draw(&mut self.fb);
         self.fb.fill(0, 146, WIDTH, 2, PURPLE);
         self.draw_help_button(false);
+        self.nest_launcher();
         self.redraw_cursor(true);
     }
 

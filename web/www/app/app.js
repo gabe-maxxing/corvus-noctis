@@ -277,9 +277,11 @@ var down = false;
 function press(clientX, clientY) {
   if (busy) return;
   var p = toFramebuffer(clientX, clientY);
-  if (!corvus.nest_active() && hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
+  var wasNest = corvus.nest_active();
+  if (!wasNest && hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
   down = true;
   corvus.pointer(p[0], p[1], true);
+  if (!wasNest && corvus.nest_active()) { line = ""; dioMode = false; setPrompt(); }
   draw();
   if (!hitsHelp(p)) input.focus();
 }

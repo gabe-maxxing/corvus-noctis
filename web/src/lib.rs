@@ -149,7 +149,9 @@ pub fn pointer(x: u32, y: u32, down: bool) {
         }
         return;
     }
-    if down && Console::hits_help(x as usize, y as usize) {
+    if down && Console::hits_nest(x as usize, y as usize) {
+        shell().action("nest");
+    } else if down && Console::hits_help(x as usize, y as usize) {
         s.pressed = true;
         if let Some(console) = screen() {
             console.draw_help_button(true);
