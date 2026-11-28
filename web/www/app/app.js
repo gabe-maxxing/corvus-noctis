@@ -51,7 +51,7 @@ export function webCommand(name, fn) { webCommands[name] = fn; }
 
 // Kernel shell commands (src/shell.rs) and the web-only ones, for suggestions.
 // Same vocabulary as COMMANDS in src/shell.rs, plus the web-only `tour`.
-export var KNOWN = ["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "tour"];
+export var KNOWN = ["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "tour", "nest"];
 
 /// Closest known command (Levenshtein), like the kernel's "Did you mean".
 export function closest(word) {
@@ -132,7 +132,7 @@ function enter() {
 
 /// Types a whole command and presses Enter, like a person would.
 export function run(command) {
-  if (busy) return;
+  if (busy || corvus.nest_active()) return;
   while (line.length) backspace();
   type(command);
   enter();
@@ -141,7 +141,7 @@ export function run(command) {
 
 /// Puts text on the input line without running it.
 export function prefill(text) {
-  if (busy) return;
+  if (busy || corvus.nest_active()) return;
   while (line.length) backspace();
   type(text);
   draw();
@@ -223,8 +223,22 @@ webCommand("dio", function (question) {
 });
 
 // --- input ---------------------------------------------------------------
+// Keep modal keys out of shell history and the web-only command mirror.
+document.addEventListener("keydown", function (event) {
+  if (!wasm || !corvus.nest_active()) return;
+  var keys = { ArrowUp: [27,91,65], ArrowDown: [27,91,66], Enter: [13],
+    Escape: [113], q: [113], r: [114], R: [114] };
+  var bytes = keys[event.key];
+  if (!bytes) return;
+  event.preventDefault();
+  event.stopPropagation();
+  bytes.forEach(function (byte) { corvus.key(byte); });
+  draw();
+}, true);
 input.addEventListener("input", function () {
-  type(input.value);
+  if (corvus.nest_active()) {
+    if (/^[qr]$/i.test(input.value)) corvus.key(input.value.toLowerCase().charCodeAt(0));
+  } else { type(input.value); }
   input.value = "";
   draw();
 });
@@ -237,6 +251,7 @@ input.addEventListener("keydown", function (event) {
 });
 form.addEventListener("submit", function (event) {
   event.preventDefault();
+  if (corvus.nest_active()) { corvus.key(13); draw(); return; }
   type(input.value);
   input.value = "";
   enter();

@@ -73,3 +73,26 @@ pub fn cancelled() -> bool {
     #[cfg(not(target_os = "none"))]
     { false }
 }
+
+/// Nest owns the whole screen; keep its serial transcript out of terminal history.
+pub fn nest_serial(text: &str) {
+    #[cfg(target_os = "none")]
+    crate::uart::print(text);
+    #[cfg(test)]
+    print(text);
+    #[cfg(target_arch = "wasm32")]
+    let _ = text;
+}
+
+pub fn nest_screen(view: &super::nest::Nest) {
+    #[cfg(any(target_os = "none", target_arch = "wasm32"))]
+    if let Some(console) = crate::screen() {
+        if view.page == super::nest::Page::Closed {
+            console.restore_terminal();
+        } else {
+            console.draw_nest(view);
+        }
+    }
+    #[cfg(test)]
+    let _ = view;
+}

@@ -100,11 +100,21 @@ pub fn key(byte: u8) {
     shell().feed(byte);
 }
 
+#[wasm_bindgen]
+pub fn nest_active() -> bool { shell().nest.page != shell::nest::Page::Closed }
+
 /// Pointer/touch in framebuffer pixels. Mirrors the kernel's tablet handler:
 /// press inside HELP draws it pressed and runs `help` as if typed.
 #[wasm_bindgen]
 pub fn pointer(x: u32, y: u32, down: bool) {
     let s = state();
+    shell::nest::count(shell::nest::Unit::Pointer);
+    if nest_active() {
+        if down {
+            if let Some(action) = shell().nest.hit(x as usize, y as usize) { shell().nest_action(action); }
+        }
+        return;
+    }
     if down && Console::hits_help(x as usize, y as usize) {
         s.pressed = true;
         if let Some(console) = screen() {
@@ -122,6 +132,10 @@ pub fn pointer(x: u32, y: u32, down: bool) {
 /// Advances the logo animation; returns true when pixels changed.
 #[wasm_bindgen]
 pub fn tick(now_ms: f64) -> bool {
+    if nest_active() {
+        shell().tick(now_ms.max(0.0) as u64);
+        return false;
+    }
     let s = state();
     let (Some(frames), Some(console)) = (s.logo.as_ref(), screen()) else {
         return false;

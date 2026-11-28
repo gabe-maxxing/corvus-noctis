@@ -2,6 +2,8 @@
 //! a large HELP button and a bitmap text terminal mirroring the serial shell.
 
 use crate::frames::Frames;
+#[path = "nest_ui.rs"]
+mod nest_ui;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "noctis_ui.rs"]
 mod noctis_ui;

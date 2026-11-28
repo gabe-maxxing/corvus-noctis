@@ -172,6 +172,23 @@ def main():
         detail = read_until(vm.stdout, b"Esc/q back\r\n")
         if b"WHAT  " not in detail: detail += read_until(vm.stdout, b"Esc/q back\r\n")
         assert b"ramfb\r\nWHAT" in detail and b"WHY" in detail and b"STOP" in detail
+        def nest_tap(x, y):
+            qmp.call("input-send-event", events=[
+                {"type":"abs", "data":{"axis":"x", "value":x * 0x8000 // WIDTH}},
+                {"type":"abs", "data":{"axis":"y", "value":y * 0x8000 // HEIGHT}},
+                {"type":"btn", "data":{"down":True, "button":"left"}}])
+            qmp.call("input-send-event", events=[{"type":"btn", "data":{"down":False, "button":"left"}}])
+        qmp.call("screendump", filename=str(PROOF / "6-nest-keys.ppm"))
+        nest_tap(70, 550)
+        read_until(vm.stdout, b"Esc/q back\r\n")
+        qmp.call("screendump", filename=str(PROOF / "5-nest-list.ppm"))
+        nest_tap(120, 175)
+        clicked = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"ramfb\r\nWHAT" in clicked
+        qmp.call("screendump", filename=str(PROOF / "7-nest-tap.ppm"))
+        assert (PROOF/"6-nest-keys.ppm").read_bytes() == (PROOF/"7-nest-tap.ppm").read_bytes()
+        assert (PROOF/"5-nest-list.ppm").read_bytes() != (PROOF/"7-nest-tap.ppm").read_bytes()
+        print("PASS: Nest keyboard and virtio tablet paint identical detail panels")
         vm.stdin.write(b"qq"); vm.stdin.flush()
         read_until(vm.stdout, PROMPT)
         print("PASS: Nest keyboard navigation, subsystem ticks and serial shell return")

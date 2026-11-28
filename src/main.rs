@@ -120,7 +120,9 @@ extern "C" fn kernel_main() -> ! {
                 (EV_ABS, ABS_Y) => y = event.value.min(ABS_MAX) * ramfb::HEIGHT as u32 / (ABS_MAX + 1),
                 (EV_KEY, BTN_LEFT | BTN_TOUCH) => {
                     if event.value == 1 && pressed.is_none() {
-                        if let Some(command) = Console::hit_button(x as usize, y as usize) {
+                        if shell.nest.page != shell::nest::Page::Closed {
+                            if let Some(action) = shell.nest.hit(x as usize, y as usize) { shell.nest_action(action); }
+                        } else if let Some(command) = Console::hit_button(x as usize, y as usize) {
                             pressed = Some(command);
                             if let Some(console) = screen() { console.draw_button(command,true); }
                             uart::print("\n[pointer] ");
@@ -138,6 +140,7 @@ extern "C" fn kernel_main() -> ! {
             }
         }
 
+        if shell.nest.page != shell::nest::Page::Closed { continue; }
         if let Some(console) = screen() { console.update_chrome(now / (frequency / 1000).max(1), shell.dio_online); }
         if let (Some(frames), Some(console)) = (&logo, screen()) {
             if console.logo_requested {

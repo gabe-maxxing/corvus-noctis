@@ -384,6 +384,7 @@ impl Shell {
         if self.nest.page != Page::Closed {
             match byte {
                 b'q' => self.nest_action(Action::Back),
+                b'r' | b'R' => self.nest_action(Action::Refresh),
                 b'\r' | b'\n' => self.nest_action(Action::Enter),
                 _ => {}
             }

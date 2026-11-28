@@ -106,6 +106,8 @@ fn shell_contract() {
     s.run_as_typed("nest"); let list = take();
     assert!(list.contains("> shell") && list.contains("tablet  1 ticks"));
     assert!(!list.ends_with("corvus> "));
+    assert!(matches!(s.nest.hit(150,160), Some(shell::nest::Action::Open(1))));
+    assert!(s.nest.hit(790,160).is_none());
     input(&mut s, b"\n\x1b[B\x1b[B\r\n");
     let detail = take();
     assert!(detail.contains("tablet\nWHAT") && detail.contains("\nWHY") && detail.contains("\nSTOP"));

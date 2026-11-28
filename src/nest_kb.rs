@@ -7,6 +7,14 @@ pub enum Badge {
 }
 
 impl Badge {
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Safe => "🟢",
+            Self::Careful => "🟡",
+            Self::System => "🔴",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Safe => "safe to stop",
