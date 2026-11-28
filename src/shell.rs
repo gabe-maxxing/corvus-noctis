@@ -239,7 +239,7 @@ impl Shell {
         let (name, args) = text.split_once(' ').unwrap_or((text, ""));
         let args = args.trim();
         match name {
-            "nest" if args.is_empty() => { self.unknown = 0; self.nest.open(); return; }
+            "nest" if args.is_empty() => { self.unknown = 0; self.nest.open(platform::clock(self.now_ms)); return; }
             "time" | "uptime" => {
                 let mut digits = [0; 20]; print("uptime: ");
                 print(calc::format(platform::clock(self.now_ms).min(i64::MAX as u64) as i64, &mut digits));
@@ -393,6 +393,8 @@ impl Shell {
         }
         if self.nest.page != Page::Closed {
             match byte {
+                b's' | b'S' => self.nest_action(Action::Sort),
+                b'd' | b'D' => self.nest_action(Action::Ask),
                 b'q' => self.nest_action(Action::Back),
                 b'r' | b'R' => self.nest_action(Action::Refresh),
                 b'\r' | b'\n' => self.nest_action(Action::Enter),

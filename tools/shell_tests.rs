@@ -163,6 +163,14 @@ fn shell_contract() {
     let previous = s.nest.hit(525,550).unwrap();
     s.nest_action(previous); assert!(take().contains("> host-2"));
     input(&mut s,b"\r\x1bq"); assert!(take().ends_with("corvus> "));
+    s.run_as_typed("nest"); take();
+    input(&mut s,b"\x1eNEST_LIST 5\n9.9 0.1 zebra\n100.0 0.1 alpha\x1f"); take();
+    input(&mut s,b"s"); assert_eq!(s.nest.name(0), "alpha"); assert_eq!(s.nest.sort_button(), "Sort CPU");
+    let button = s.nest.hit(390,550).unwrap(); s.nest_action(button);
+    assert_eq!((s.nest.name(0),s.nest.name(1)), ("alpha","zebra"));
+    input(&mut s,b"d"); assert!(take().contains("NEST MORE"));
+    input(&mut s,b"qqq"); take();
+
 }
 
 #[test]

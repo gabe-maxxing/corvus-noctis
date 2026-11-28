@@ -44,6 +44,8 @@ pub enum Action {
     PreviousPage,
     NextPage,
     Refresh,
+    Sort,
+    Ask,
 }
 
 pub const ROW_TOP: usize = 104;
@@ -68,10 +70,25 @@ impl Guess {
     }
 }
 
+pub const BANNER: &str = include_str!("nest_art/banner.txt");
+const TAGLINES: &str = include_str!("nest_art/taglines.txt");
+const CAPACITY: usize = LOCAL.len() + host::LIMIT;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    Snapshot,
+    Name,
+    Activity,
+}
+
 pub struct Nest {
     pub page: Page,
     pub selected: usize,
     hosts: Snapshot,
+    order: [usize; CAPACITY],
+    sort: Sort,
+    seed: u32,
+    tagline: &'static str,
     list_id: u32,
     awaiting_list: bool,
     query_id: u32,
@@ -86,6 +103,10 @@ impl Nest {
             page: Page::Closed,
             selected: 0,
             hosts: Snapshot::EMPTY,
+            order: [0; CAPACITY],
+            sort: Sort::Snapshot,
+            seed: 1,
+            tagline: "",
             list_id: 0,
             awaiting_list: false,
             query_id: 0,
@@ -95,12 +116,71 @@ impl Nest {
         }
     }
 
-    pub fn open(&mut self) {
+    pub fn open(&mut self, now: u64) {
+        self.sort = Sort::Snapshot;
+        self.tagline = self.pick_tagline(now);
         self.page = Page::List;
         self.selected = 0;
         print("\x1b[?1049h");
         self.refresh();
         self.render();
+    }
+
+    pub fn pick_tagline(&mut self, now: u64) -> &'static str {
+        self.seed = self
+            .seed
+            .wrapping_add(now as u32)
+            .wrapping_mul(1664525)
+            .wrapping_add(1013904223);
+        TAGLINES
+            .lines()
+            .nth(self.seed as usize % TAGLINES.lines().count())
+            .unwrap_or("Caw.")
+    }
+
+    pub fn footer(&self) -> &str {
+        self.tagline
+    }
+
+    pub fn sort_button(&self) -> &'static str {
+        if self.sort == Sort::Name {
+            "Sort CPU"
+        } else {
+            "Sort A-Z"
+        }
+    }
+
+    fn reorder(&mut self, keep: usize) {
+        let len = self.len();
+        let mut rows = [0; CAPACITY];
+        for (id, slot) in rows[..len].iter_mut().enumerate() {
+            *slot = id;
+        }
+        match self.sort {
+            Sort::Snapshot => {}
+            Sort::Name => rows[..len].sort_unstable_by(|&a, &b| {
+                let letters = |id| self.raw_name(id).bytes().map(|b| b.to_ascii_lowercase());
+                letters(a).cmp(letters(b)).then(a.cmp(&b))
+            }),
+            Sort::Activity => rows[..len].sort_unstable_by_key(|&id| {
+                // CPU percentages and guest counters have different units.
+                let guest = id < LOCAL.len();
+                let activity = if guest {
+                    Self::ticks(id)
+                } else {
+                    self.hosts
+                        .get(id - LOCAL.len())
+                        .cpu
+                        .get()
+                        .bytes()
+                        .filter(u8::is_ascii_digit)
+                        .fold(0, |total, b| total * 10 + u32::from(b - b'0'))
+                };
+                (guest, core::cmp::Reverse(activity), id)
+            }),
+        }
+        self.selected = rows[..len].iter().position(|&id| id == keep).unwrap_or(0);
+        self.order = rows;
     }
 
     pub fn len(&self) -> usize {
@@ -110,6 +190,7 @@ impl Nest {
     fn refresh(&mut self) {
         self.selected = 0;
         self.hosts.len = 0;
+        self.reorder(0);
         self.list_id = self.list_id.wrapping_add(1);
         self.awaiting_list = true;
         nest_request("LIST", self.list_id, "", &[]);
@@ -132,7 +213,9 @@ impl Nest {
                     return;
                 };
                 self.awaiting_list = false;
+                let keep = self.order[self.selected];
                 self.hosts = snapshot;
+                self.reorder(keep);
             }
             "NEST_GUESS"
                 if self.page == Page::Detail && self.query_id == id && self.deadline.is_some() =>
@@ -170,7 +253,11 @@ impl Nest {
         };
         self.deadline = Some(now.saturating_add(timeout));
         let [what, why, stop] = self.lines();
-        let source = if self.guess.is_some() { "(AI guess) " } else { "" };
+        let source = if self.guess.is_some() {
+            "(AI guess) "
+        } else {
+            ""
+        };
         let facts = [source, "WHAT: ", what, " WHY: ", why, " STOP: ", stop];
         let context = if op == "MORE" { &facts[..] } else { &[] };
         nest_request(op, self.query_id, self.name(self.selected), context);
@@ -226,7 +313,7 @@ impl Nest {
             return false;
         }
         self.hosts = snapshot;
-        self.selected = LOCAL.len();
+        self.reorder(LOCAL.len());
         self.awaiting_list = false;
         self.render();
         true
@@ -246,6 +333,10 @@ impl Nest {
     }
 
     pub fn name(&self, index: usize) -> &str {
+        self.raw_name(self.order[index])
+    }
+
+    fn raw_name(&self, index: usize) -> &str {
         if index < LOCAL.len() {
             LOCAL[index].name
         } else {
@@ -257,15 +348,17 @@ impl Nest {
         self.selected / VISIBLE * VISIBLE
     }
 
-    pub fn info(&self, index: usize) -> &'static Info {
+    pub fn info(&self, position: usize) -> &'static Info {
+        let index = self.order[position];
         if index < LOCAL.len() {
             &LOCAL[index]
         } else {
-            lookup(self.name(index)).unwrap_or(&UNKNOWN)
+            lookup(self.raw_name(index)).unwrap_or(&UNKNOWN)
         }
     }
 
     pub fn metric(&self, index: usize, digits: &mut [u8; 20], mut emit: impl FnMut(&str)) {
+        let index = self.order[index];
         if index >= LOCAL.len() {
             let row = self.hosts.get(index - LOCAL.len());
             emit(row.cpu.get());
@@ -274,6 +367,11 @@ impl Nest {
             emit("%");
             return;
         }
+        emit(calc::format(Self::ticks(index) as i64, digits));
+        emit(" ticks");
+    }
+
+    fn ticks(index: usize) -> u32 {
         #[cfg(target_arch = "wasm32")]
         let index = [
             Unit::Shell,
@@ -282,11 +380,7 @@ impl Nest {
             Unit::Timer,
             Unit::Bridge,
         ][index] as usize;
-        emit(calc::format(
-            COUNTS[index].load(Ordering::Relaxed) as i64,
-            digits,
-        ));
-        emit(" ticks");
+        COUNTS[index].load(Ordering::Relaxed)
     }
 
     pub fn hit(&self, x: usize, y: usize) -> Option<Action> {
@@ -298,6 +392,7 @@ impl Nest {
                 16..=141 => Some(Action::Back),
                 158..=355 if self.page == Page::Detail => Some(Action::Enter),
                 158..=303 if self.page == Page::List => Some(Action::Refresh),
+                320..=457 if self.page == Page::List => Some(Action::Sort),
                 476..=617 if self.page == Page::List && self.first() > 0 => {
                     Some(Action::PreviousPage)
                 }
@@ -329,9 +424,20 @@ impl Nest {
             (Page::List, Action::NextPage) => {
                 self.selected = (self.first() + VISIBLE).min(self.len() - 1)
             }
+            (Page::List, Action::Sort) => {
+                self.sort = if self.sort == Sort::Name {
+                    Sort::Activity
+                } else {
+                    Sort::Name
+                };
+                self.reorder(self.order[self.selected]);
+            }
             (Page::List, Action::Refresh) => self.refresh(),
             (Page::List, Action::Enter) => self.detail(self.selected, now),
-            (Page::Detail, Action::Enter) => {
+            (Page::Detail, Action::Enter | Action::Ask) | (Page::List, Action::Ask) => {
+                if self.page == Page::List {
+                    self.guess = None;
+                }
                 self.page = Page::More;
                 self.more = Text::EMPTY;
                 self.query("MORE", now);
@@ -365,6 +471,7 @@ impl Nest {
     }
 
     pub fn describe(&self, mut emit: impl FnMut(&str)) {
+        emit(BANNER);
         emit("NEST  /  ");
         emit(self.source());
         emit("  /  ticks or host %CPU / %MEM\n\n");
@@ -383,7 +490,8 @@ impl Nest {
                     emit(entry.badge.label());
                     emit("\n");
                 }
-                emit("\nUp/Down  Enter details  R refresh  Esc/q back\n");
+                emit(self.footer());
+                emit("\nUp/Down  Enter details  S sort  D ask dio  R refresh  Esc/q back\n");
             }
             Page::Detail => {
                 let [what, why, stop] = self.lines();

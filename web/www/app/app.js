@@ -237,7 +237,7 @@ document.addEventListener("keydown", function (event) {
   if (!wasm || !corvus.nest_active() || event.altKey || event.metaKey || event.ctrlKey ||
       (event.target !== input && event.target !== canvas && event.target !== document.body)) return;
   var keys = { ArrowUp: [27,91,65], ArrowDown: [27,91,66], Enter: [13],
-    Escape: [113], q: [113], r: [114], R: [114] };
+    Escape: [113], q: [113], s: [115], S: [115], d: [100], D: [100], r: [114], R: [114] };
   var bytes = keys[event.key];
   if (!bytes) return;
   event.preventDefault();
@@ -247,7 +247,7 @@ document.addEventListener("keydown", function (event) {
 }, true);
 input.addEventListener("input", function () {
   if (corvus.nest_active()) {
-    if (/^[qr]$/i.test(input.value)) corvus.key(input.value.toLowerCase().charCodeAt(0));
+    if (/^[qrsd]$/i.test(input.value)) corvus.key(input.value.toLowerCase().charCodeAt(0));
   } else { type(input.value); }
   input.value = "";
   draw();

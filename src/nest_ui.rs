@@ -1,7 +1,9 @@
 //! Full-screen ramfb and browser views. Hit-testing uses the same row geometry.
 use super::*;
+use crate::shell::nest::BANNER;
 use crate::shell::nest::{count, Nest, Page, Unit, FOOTER, ROW_HEIGHT, ROW_TOP, VISIBLE};
 use crate::shell::nest_kb::Badge;
+use embedded_graphics::mono_font::ascii::FONT_5X7;
 use embedded_graphics::primitives::{Circle, PrimitiveStyle};
 
 #[cfg(target_arch = "wasm32")]
@@ -63,8 +65,13 @@ impl Console {
     pub fn draw_nest(&mut self, view: &Nest) {
         count(Unit::Display);
         self.fb.fill(0, 0, WIDTH, HEIGHT, BACKGROUND);
-        self.big_text("NEST", 20, 12, 2, GOLD);
-        self.big_text(view.source(), 124, 26, 1, TEXT);
+        let style = MonoTextStyle::new(&FONT_5X7, rgb(GOLD));
+        for (i, line) in BANNER.lines().enumerate() {
+            let _ =
+                Text::with_baseline(line, Point::new(16, 4 + i as i32 * 8), style, Baseline::Top)
+                    .draw(&mut self.fb);
+        }
+        self.big_text(view.source(), 350, 24, 1, TEXT);
         self.fb.fill(16, 64, WIDTH - 32, 2, PURPLE);
         self.nest_button(16, 126, "Back  Q");
         match view.page {
@@ -81,7 +88,7 @@ impl Console {
                         y,
                         768,
                         ROW_HEIGHT - 3,
-                        if selected { PURPLE_DARK } else { 0x17131e },
+                        if selected { PURPLE } else { PURPLE_DARK },
                     );
                     if selected {
                         self.fb.fill(16, y, 5, ROW_HEIGHT - 3, GOLD);
@@ -109,6 +116,8 @@ impl Console {
                         .draw(&mut self.fb);
                     self.big_text(info.badge.label(), 630, y + 14, 1, color);
                 }
+                self.big_text(view.footer(), 20, 505, 1, MUTED);
+                self.nest_button(320, 138, view.sort_button());
                 self.nest_button(158, 146, "Refresh  R");
                 if view.first() > 0 {
                     self.nest_button(476, 142, "Previous");
