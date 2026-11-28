@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from proof_image import png
@@ -20,6 +21,7 @@ def main():
     parser.add_argument("process", help="executable name currently in the host's top 15 by CPU")
     parser.add_argument("--expect-guess", action="store_true", help="require a real local model answer")
     parser.add_argument("--ask", action="store_true", help="exercise the explicit Ask dio action")
+    parser.add_argument("--flock", action="store_true", help="verify the VM reflection and film two Konami frames")
     args = parser.parse_args()
     name = args.process.encode("ascii")
     subprocess.run(["cargo", "build", "--release"], cwd=ROOT, check=True)
@@ -58,14 +60,28 @@ def main():
             if args.ask:
                 vm.stdin.write(b"\r")
                 answer = read_until(vm.stdout, FOOTER)
-                if b"Asking dio locally..." in answer:
+                if b"Asking dio locally..." in answer and answer.count(b" /  Ask dio") == 1:
                     answer += read_until(vm.stdout, FOOTER, timeout=48)
-                final = answer.split(b" /  Ask dio\r\n")[-1].split(FOOTER)[0].strip()
+                final = answer.split(b" /  Ask dio\r\n")[-1].splitlines()[0].strip()
                 assert final and final not in (b"Dio is offline.", b"Asking dio locally...")
                 print("PASS: explicit Ask dio returned a local answer")
                 vm.stdin.write(b"q")
                 read_until(vm.stdout, FOOTER)
-            vm.stdin.write(b"qqcalc 6*7\r")
+            if args.flock:
+                assert b"That's me. You're looking at the machine" in detail
+                vm.stdin.write(b"\x1b[A"*2 + b"\x1b[B"*2 + b"\x1b[D\x1b[C"*2 + b"ba")
+                flock = read_until(vm.stdout, FOOTER)
+                assert flock.count(b"(o)> ") == 8 and b"MURDER MODE" in flock
+                time.sleep(0.45)
+                first = PROOF / "nest-flock.ppm"
+                qmp.call("screendump", filename=str(first))
+                first.with_suffix(".png").write_bytes(png(first))
+                time.sleep(0.3)
+                second = PROOF / "nest-flock-next.ppm"
+                qmp.call("screendump", filename=str(second))
+                assert first.read_bytes() != second.read_bytes(), "flock must move"
+                print("MURDER MODE — 8 crows; two distinct ramfb frames")
+            vm.stdin.write((b"q" if args.flock else b"qq") + b"calc 6*7\r")
             reply = read_until(vm.stdout, PROMPT)
             if b"42\r\n" not in reply:
                 reply += read_until(vm.stdout, PROMPT)

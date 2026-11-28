@@ -123,7 +123,8 @@ extern "C" fn kernel_main() -> ! {
                     if event.value == 1 && !pointer_down {
                         pointer_down = true;
                         if shell.nest.page != shell::nest::Page::Closed {
-                            if let Some(action) = shell.nest.hit(x as usize, y as usize) { shell.nest_action(action); }
+                            let action = shell.nest.hit(x as usize, y as usize).unwrap_or(shell::nest::Action::Character(0));
+                            shell.nest_action(action);
                         } else if let Some(command) = Console::hit_button(x as usize, y as usize) {
                             pressed = Some(command);
                             if let Some(console) = screen() { console.draw_button(command,true); }

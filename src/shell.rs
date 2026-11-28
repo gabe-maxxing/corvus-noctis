@@ -139,7 +139,7 @@ impl Shell {
         self.nest.tick(now_ms);
         if self.escape == 1 && self.nest.page != Page::Closed && now_ms >= self.escape_deadline {
             self.escape = 0;
-            self.nest_action(Action::Back);
+            self.nest_action(Action::Escape);
         }
         if self.sleeping.is_some_and(|until| now_ms >= until) {
             self.sleeping = None; self.prompt();
@@ -239,7 +239,14 @@ impl Shell {
         let (name, args) = text.split_once(' ').unwrap_or((text, ""));
         let args = args.trim();
         match name {
-            "nest" if args.is_empty() => { self.unknown = 0; self.nest.open(platform::clock(self.now_ms)); return; }
+            "nest" => {
+                self.unknown = 0;
+                if args.is_empty() || args == "--lantern" { self.nest.open(platform::clock(self.now_ms), args == "--lantern"); }
+                else { print("nest: arrows move, Enter details, d ask dio, s sort, q fly away.\n"); }
+                return;
+            }
+            "kill" if args == "corvus" => { print("You can't kill a crow. It remembers your face.\n"); return; }
+            "caw" if args.is_empty() => { print(self.nest.pick_tagline(platform::clock(self.now_ms))); print("\n"); return; }
             "time" | "uptime" => {
                 let mut digits = [0; 20]; print("uptime: ");
                 print(calc::format(platform::clock(self.now_ms).min(i64::MAX as u64) as i64, &mut digits));
@@ -369,13 +376,16 @@ impl Shell {
         if self.waiting || self.sleeping.is_some() { return; }
         if self.escape == 1 && self.nest.page != Page::Closed && !matches!(byte, b'[' | b'O') {
             self.escape = 0;
-            self.nest_action(Action::Back);
+            self.nest_action(Action::Escape);
         }
         if self.escape != 0 {
             match (self.escape, byte) {
                 (1, b'[' | b'O') => self.escape = 2,
                 (2, b'A') => { self.escape = 0; if self.nest.page == Page::Closed { self.recall(true); } else { self.nest_action(Action::Up); } }
                 (2, b'B') => { self.escape = 0; if self.nest.page == Page::Closed { self.recall(false); } else { self.nest_action(Action::Down); } }
+                (2, b'C' | b'D') if self.nest.page != Page::Closed => {
+                    self.escape = 0; self.nest_action(if byte == b'C' { Action::Right } else { Action::Left });
+                }
                 (2, b'0'..=b'9' | b';') => {},
                 _ => self.escape = 0,
             }
@@ -398,7 +408,7 @@ impl Shell {
                 b'q' => self.nest_action(Action::Back),
                 b'r' | b'R' => self.nest_action(Action::Refresh),
                 b'\r' | b'\n' => self.nest_action(Action::Enter),
-                _ => {}
+                _ => self.nest_action(Action::Character(byte))
             }
             return;
         }

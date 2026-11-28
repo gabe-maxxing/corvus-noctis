@@ -174,6 +174,34 @@ fn shell_contract() {
     input(&mut s,b"d"); assert!(take().contains("NEST MORE"));
     input(&mut s,b"qqq"); take();
 
+    use shell::nest::{eggs::Scene, Action};
+    s.run_as_typed("kill corvus"); assert!(take().contains("You can't kill a crow. It remembers your face."));
+    s.run_as_typed("caw"); assert!(take().lines().count() >= 3);
+    s.run_as_typed("nest --help"); let help = take();
+    assert!(help.contains("d ask dio") && !help.contains("lantern") && !help.contains("MURDER"));
+    s.run_as_typed("nest --lantern"); assert!(take().contains("I am looking for a man."));
+    input(&mut s, b"\x1eNEST_LIST 6\n80.0 0.1 QEMULauncher\n8.0 1.0 harrie\n6.0 1.0 whitney\n4.0 0.1 cargo\n2.0 0.5 kernel_task\n1.0 0.2 rustc\x1f"); take();
+    assert!(s.nest.dim(7) && !s.nest.dim(8));
+    assert_eq!(s.nest.row_note(9), "(building me)"); assert_eq!(s.nest.row_note(11), "(building me)");
+    s.nest_action(Action::Open(7)); take(); input(&mut s,b"q"); assert!(take().contains("U・ᴥ・U  woof. hotspot secured."));
+    input(&mut s,b"\x1b[B"); assert!(take().contains("Whitney doesn't sleep."));
+    s.nest_action(Action::Open(10)); take(); input(&mut s,b"d"); assert!(take().contains("Stand out of my light."));
+    input(&mut s,b"qq"); take();
+    s.nest_action(Action::Open(6)); assert!(take().contains("That's me.")); assert_eq!(s.nest.scene().0,Scene::Blink);
+    let konami = b"\x1b[A\x1b[A\x1b[B\x1b[B\x1b[D\x1b[C\x1b[D\x1b[Cba";
+    input(&mut s,konami); let flock=take(); assert_eq!(flock.matches("(o)> ").count(),8); assert!(flock.contains("MURDER MODE"));
+    input(&mut s,b"\x1b"); s.tick(303_100); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    input(&mut s,b"???????"); assert!(take().contains("philosophy: Diogenes, unpaid"));
+    s.tick(305_000); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    s.tick(363_101); assert_eq!(s.nest.scene().0,Scene::Peck); assert!(take().contains("peck, peck"));
+    input(&mut s,b"x"); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    input(&mut s,b"s"); take(); input(&mut s,b"\x1eNEST_ENV 6\n12779 5\x1f");
+    assert!(take().contains("THE NEST IS COLD")); assert_eq!(s.nest.name(0),"QEMULauncher");
+    assert_eq!(s.nest.footer(),"Feed the crow. Or close the top 3.");
+    s.tick(364_101); assert_eq!(s.nest.footer(),"caw."); take();
+    s.tick(424_101); assert_ne!(s.nest.footer(),"caw."); take();
+    input(&mut s,b"q"); assert!(take().ends_with("corvus> "));
+
 }
 
 #[test]

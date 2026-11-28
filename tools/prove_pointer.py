@@ -209,6 +209,15 @@ def main():
         assert b"WHAT  QEMU running a virtual machine. Probably Corvus OS, so: me." in panel and b"NEST GUESS" not in panel
         qmp.call("screendump", filename=str(PROOF / "8-nest-qemu.ppm"))
         print("PASS: launching Nest by tablet, arrowing to the QEMULauncher sample and opening its instant panel")
+        assert b"That's me. You're looking at the machine that runs the machine that's looking at you." in panel
+        vm.stdin.write(b"\x1b[A"*2 + b"\x1b[B"*2 + b"\x1b[D\x1b[C"*2 + b"ba"); vm.stdin.flush()
+        flock = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert flock.count(b"(o)> ") == 8 and b"MURDER MODE" in flock
+        vm.stdin.write(b"qcalc 6*7\r"); vm.stdin.flush()
+        reply = read_until(vm.stdout, PROMPT)
+        if b"42\r\n" not in reply: reply += read_until(vm.stdout, PROMPT)
+        assert b"42\r\n" in reply
+        print("PASS: QEMULauncher reflection, Konami flock and one-key return to the serial shell")
         for name in ["0-splash", "1-boot", "4-buttons-status", "8-nest-qemu"]: record(PROOF / (name + ".ppm"))
     finally:
         vm.terminate()

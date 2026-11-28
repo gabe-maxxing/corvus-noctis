@@ -1,10 +1,13 @@
 //! Read-only task viewer. Ticks count subsystem activity since boot.
+#[path = "nest_eggs.rs"]
+pub mod eggs;
 #[path = "nest_host.rs"]
 mod host;
 use super::nest_kb::{lookup, Info, LOCAL, UNKNOWN};
 use super::platform::{nest_request, nest_screen, nest_serial as print};
 use crate::calc;
 use core::sync::atomic::{AtomicU32, Ordering};
+use eggs::{Eggs, Scene};
 use host::{Snapshot, Text};
 
 #[derive(Clone, Copy)]
@@ -36,6 +39,10 @@ pub enum Page {
 }
 #[derive(Clone, Copy)]
 pub enum Action {
+    Escape,
+    Character(u8),
+    Left,
+    Right,
     Up,
     Down,
     Enter,
@@ -85,6 +92,7 @@ pub struct Nest {
     pub page: Page,
     pub selected: usize,
     hosts: Snapshot,
+    eggs: Eggs,
     order: [usize; CAPACITY],
     sort: Sort,
     seed: u32,
@@ -107,6 +115,7 @@ impl Nest {
             page: Page::Closed,
             selected: 0,
             hosts: Snapshot::EMPTY,
+            eggs: Eggs::new(0, false),
             order: [0; CAPACITY],
             sort: Sort::Snapshot,
             seed: 1,
@@ -124,7 +133,8 @@ impl Nest {
         }
     }
 
-    pub fn open(&mut self, now: u64) {
+    pub fn open(&mut self, now: u64, lantern: bool) {
+        self.eggs = Eggs::new(now, lantern);
         self.now = now;
         self.battery = None;
         self.clock_sample = None;
@@ -147,10 +157,6 @@ impl Nest {
             .lines()
             .nth(self.seed as usize % TAGLINES.lines().count())
             .unwrap_or("Caw.")
-    }
-
-    pub fn footer(&self) -> &str {
-        self.tagline
     }
 
     pub fn sort_button(&self) -> &'static str {
@@ -236,7 +242,18 @@ impl Nest {
                 };
                 let changed = self.host_minute() != Some(seconds / 60) || self.battery != battery;
                 self.clock_sample = Some((seconds, self.now));
+                let was_cold = self.cold();
                 self.battery = battery;
+                if self.cold() && !was_cold {
+                    self.eggs.cold_since = Some(self.now);
+                    self.sort = Sort::Activity;
+                    self.reorder(self.order[self.selected]);
+                    if self.page == Page::List {
+                        self.selected = 0;
+                    }
+                } else if !self.cold() {
+                    self.eggs.cold_since = None;
+                }
                 if !changed || self.awaiting_list {
                     return;
                 }
@@ -249,6 +266,9 @@ impl Nest {
                 let keep = self.order[self.selected];
                 self.hosts = snapshot;
                 self.reorder(keep);
+                if self.cold() && self.sort == Sort::Activity && self.page == Page::List {
+                    self.selected = 0;
+                }
             }
             "NEST_GUESS"
                 if self.page == Page::Detail && self.query_id == id && self.deadline.is_some() =>
@@ -294,15 +314,26 @@ impl Nest {
             return false;
         }
         let minute = self.host_minute();
+        let old = self.scene();
+        let flash = self.cold_flash();
         self.now = now;
         if now >= self.env_poll {
             self.env_poll = now.saturating_add(30_000);
             nest_request("ENV", self.list_id, "", &[]);
         }
-        let clock_changed = minute != self.host_minute();
+        if self.page == Page::List {
+            self.eggs.idle(now);
+        }
+        let frame = self.scene();
+        let text_changed =
+            minute != self.host_minute() || (old.0 != frame.0 && !matches!(old.0, Scene::Blink));
         if self.deadline.is_some_and(|end| now >= end) {
             self.deadline = None;
-        } else if !clock_changed {
+        } else if !text_changed {
+            if old != frame || flash != self.cold_flash() {
+                nest_screen(self);
+                return true;
+            }
             return false;
         }
         self.render();
@@ -335,9 +366,13 @@ impl Nest {
     }
 
     fn detail(&mut self, index: usize, now: u64) {
+        self.leave_effect();
         self.selected = index;
         self.page = Page::Detail;
         self.guess = None;
+        if self.celebrates_vm() {
+            self.eggs.play(Scene::Blink, now);
+        }
         if core::ptr::eq(self.info(index), &UNKNOWN) {
             self.query("GUESS", now);
         }
@@ -483,6 +518,14 @@ impl Nest {
     }
 
     pub fn act(&mut self, action: Action, now: u64) {
+        if self.gesture(action, now) {
+            return;
+        }
+        let action = if matches!(action, Action::Escape) {
+            Action::Back
+        } else {
+            action
+        };
         match (self.page, action) {
             (Page::List, Action::Up) => self.selected = self.selected.saturating_sub(1),
             (Page::List, Action::Down) => self.selected = (self.selected + 1).min(self.len() - 1),
@@ -509,6 +552,7 @@ impl Nest {
                 if self.page == Page::List {
                     self.guess = None;
                 }
+                self.leave_effect();
                 self.page = Page::More;
                 self.more = Text::EMPTY;
                 self.query("MORE", now);
@@ -518,10 +562,12 @@ impl Nest {
                 self.page = Page::Detail;
             }
             (Page::Detail, Action::Back) => {
+                self.leave_effect();
                 self.deadline = None;
                 self.page = Page::List;
             }
             (Page::List, Action::Back) => {
+                self.leave_effect();
                 self.page = Page::Closed;
                 nest_screen(self);
                 print("\x1b[?1049l");
@@ -545,6 +591,9 @@ impl Nest {
         emit(BANNER);
         emit("NEST  /  ");
         emit(self.source());
+        if self.cold() {
+            emit("  THE NEST IS COLD");
+        }
         emit("  /  ticks or host %CPU / %MEM  ");
         self.environment(&mut emit);
         emit("\n\n");
@@ -552,6 +601,12 @@ impl Nest {
             Page::List => {
                 for index in self.first()..self.len().min(self.first() + VISIBLE) {
                     let entry = self.info(index);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if self.dim(index) {
+                        emit("\x1b[2m");
+                    } else if self.lantern() && index == self.selected {
+                        emit("\x1b[93m");
+                    }
                     emit(if index == self.selected { "> " } else { "  " });
                     emit(self.name(index));
                     emit("  ");
@@ -561,7 +616,26 @@ impl Nest {
                     emit(entry.badge.symbol());
                     emit(" ");
                     emit(entry.badge.label());
+                    let note = self.row_note(index);
+                    if !note.is_empty() {
+                        emit("  ");
+                        emit(note);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if self.lantern() {
+                        emit("\x1b[0m");
+                    }
                     emit("\n");
+                }
+                match self.scene().0 {
+                    Scene::Flock => {
+                        for _ in 0..8 {
+                            emit("(o)> ");
+                        }
+                        emit("\n");
+                    }
+                    Scene::Peck => emit("(o)>  peck, peck.\n"),
+                    _ => {}
                 }
                 emit(self.footer());
                 emit("\nUp/Down  Enter details  S sort  D ask dio  R refresh  Esc/q back\n");
@@ -577,12 +651,23 @@ impl Nest {
                 emit(stop);
                 emit("\n");
                 emit(self.attribution());
+                if self.celebrates_vm() {
+                    emit(eggs::MIRROR);
+                }
+                emit("\n");
+                emit(self.footer());
                 emit("\nAsk dio ⏎    Esc/q back\n");
             }
             Page::More => {
                 emit(self.name(self.selected));
                 emit("  /  Ask dio\n");
+                if !self.dio_intro().is_empty() {
+                    emit(self.dio_intro());
+                    emit("\n");
+                }
                 emit(self.more_text());
+                emit("\n");
+                emit(self.footer());
                 emit("\nEsc/q back\n");
             }
             Page::Closed => {}

@@ -145,7 +145,8 @@ pub fn pointer(x: u32, y: u32, down: bool) {
     shell::nest::count(shell::nest::Unit::Pointer);
     if nest_active() {
         if down {
-            if let Some(action) = shell().nest.hit(x as usize, y as usize) { shell().nest_action(action); }
+            let action = shell().nest.hit(x as usize, y as usize).unwrap_or(shell::nest::Action::Character(0));
+            shell().nest_action(action);
         }
         return;
     }
