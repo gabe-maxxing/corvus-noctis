@@ -45,13 +45,13 @@ impl Console {
         count(Unit::Display);
         self.fb.fill(0, 0, WIDTH, HEIGHT, BACKGROUND);
         self.big_text("NEST", 20, 12, 2, GOLD);
-        self.big_text("CORVUS  /  TASK VIEWER", 124, 26, 1, TEXT);
+        self.big_text(view.source(), 124, 26, 1, TEXT);
         self.fb.fill(16, 64, WIDTH - 32, 2, PURPLE);
         self.nest_button(16, 126, "Back  Q");
         match view.page {
             Page::List => {
                 self.big_text("NAME", 38, 76, 1, MUTED);
-                self.big_text("ACTIVITY", 405, 76, 1, MUTED);
+                self.big_text("TICKS | %CPU/%MEM", 405, 76, 1, MUTED);
                 self.big_text("STOP BADGE", 606, 76, 1, MUTED);
                 for index in view.first()..view.len().min(view.first() + VISIBLE) {
                     let y = ROW_TOP + (index - view.first()) * ROW_HEIGHT;
@@ -67,7 +67,8 @@ impl Console {
                         self.fb.fill(16, y, 5, ROW_HEIGHT - 3, GOLD);
                     }
                     let info = view.info(index);
-                    self.big_text(&info.name[..info.name.len().min(35)], 38, y + 14, 1, TEXT);
+                    let name = view.name(index);
+                    self.big_text(&name[..name.len().min(35)], 38, y + 14, 1, TEXT);
                     let mut x = 405;
                     view.metric(index, &mut [0; 20], |text| {
                         self.big_text(text, x, y + 14, 1, TEXT);
@@ -91,13 +92,8 @@ impl Console {
             }
             Page::Detail => {
                 let info = view.info(view.selected);
-                self.big_text(
-                    info.name,
-                    26,
-                    84,
-                    if info.name.len() <= 36 { 2 } else { 1 },
-                    TEXT,
-                );
+                let name = view.name(view.selected);
+                self.big_text(name, 26, 84, if name.len() <= 36 { 2 } else { 1 }, TEXT);
                 for (i, (label, text)) in
                     [("WHAT", info.what), ("WHY", info.why), ("STOP", info.stop)]
                         .iter()

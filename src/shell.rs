@@ -350,6 +350,8 @@ impl Shell {
                 let reply = core::str::from_utf8(&self.reply[..self.reply_len]).unwrap_or("Invalid host reply.");
                 if reply == "DIO_STATUS ready" || reply == "DIO_STATUS offline" {
                     self.dio_online = reply == "DIO_STATUS ready";
+                } else if reply.starts_with("NEST_") {
+                    self.nest.receive(reply);
                 } else if self.waiting {
                     self.waiting = false;
                     self.dio_online = !reply.starts_with("Diogenes offline:");

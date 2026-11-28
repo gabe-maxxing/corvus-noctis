@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import math
 from pathlib import Path
 import queue
 import select
@@ -48,9 +49,36 @@ def ask(text, persona=PERSONA):
         return safe_reply(OFFLINE)
 
 
+def process_snapshot():
+    """Top 15 by host CPU. comm omits arguments; keep only the executable name."""
+    try:
+        result = subprocess.run(["ps", "-ww", "-A", "-o", "pcpu=,pmem=,comm="],
+                                env={**os.environ, "LC_ALL": "C"}, capture_output=True,
+                                timeout=4, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return b""
+    rows = []
+    for line in result.stdout.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) != 3:
+            continue
+        try:
+            cpu, mem = map(float, fields[:2])
+        except ValueError:
+            continue
+        if not (math.isfinite(cpu) and 0 <= cpu <= 99999 and 0 <= mem <= 100):
+            continue
+        name = safe_reply(os.path.basename(os.fsdecode(fields[2]))).strip()[:64]
+        if name:
+            rows.append((cpu, mem, name))
+    rows.sort(key=lambda row: -row[0])
+    return b"\n".join(f"{cpu:.1f} {mem:.1f} ".encode() + name for cpu, mem, name in rows[:15])
+
+
 class Protocol:
     """Bounded streaming parser; request delimiters may cross pipe reads."""
-    def __init__(self, request, boot=None):
+    def __init__(self, request, boot=None, nest=None):
+        self.nest = nest
         self.request = request
         self.boot = boot
         self.tail = b""
@@ -69,6 +97,8 @@ class Protocol:
                 frame, self.frame = bytes(self.frame).rstrip(b"\r"), None
                 if not self.overflow and frame.startswith(b"DIO "):
                     self.request(frame[4:].decode("ascii", "replace"))
+                elif not self.overflow and frame.startswith(b"NEST ") and self.nest:
+                    self.nest(frame[5:])
             elif len(self.frame) < 260:
                 self.frame.append(byte)
             else:
@@ -88,8 +118,34 @@ class Bridge:
         self.lock = threading.Lock()
         self.generation = 0
         self.jobs = queue.Queue(maxsize=1)
-        self.protocol = Protocol(self.request, lambda: threading.Thread(target=self.status, daemon=True).start())
+        self.snapshots = queue.Queue(maxsize=1)
+        self.protocol = Protocol(self.request, lambda: threading.Thread(target=self.status, daemon=True).start(),
+                                 self.nest_request)
+        threading.Thread(target=self.snapshot_worker, daemon=True).start()
         threading.Thread(target=self.worker, daemon=True).start()
+
+    def nest_request(self, frame):
+        fields = frame.split(b" ", 2)
+        if len(fields) == 2 and fields[0] == b"LIST" and fields[1].isdigit() and len(fields[1]) <= 10:
+            self.enqueue(self.snapshots, fields[1])
+
+    @staticmethod
+    def enqueue(jobs, job):
+        # The protocol parser is the sole producer. Keep the newest pending request.
+        try:
+            jobs.get_nowait()
+        except queue.Empty:
+            pass
+        jobs.put_nowait(job)
+
+    def snapshot_worker(self):
+        while True:
+            tag = self.snapshots.get()
+            snapshot = process_snapshot()
+            try:
+                self.input(b"\x1eNEST_LIST " + tag + b"\n" + snapshot + b"\x1f")
+            except (OSError, ValueError):
+                return
 
     def status(self):
         while True:
@@ -120,11 +176,7 @@ class Bridge:
         with self.lock:
             self.generation += 1
             job = (self.generation, text)
-            try:
-                self.jobs.get_nowait()
-            except queue.Empty:
-                pass
-            self.jobs.put_nowait(job)
+            self.enqueue(self.jobs, job)
 
     def worker(self):
         while True:
@@ -191,9 +243,13 @@ def run(command, persona):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--nest-snapshot", action="store_true", help="print a read-only snapshot for the web viewer")
     parser.add_argument("--persona", type=Path, default=PERSONA)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.nest_snapshot:
+        sys.stdout.buffer.write(process_snapshot() + b"\n")
+        return
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("pass -- followed by QEMU and its arguments")

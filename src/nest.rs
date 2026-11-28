@@ -1,8 +1,11 @@
 //! Read-only task viewer. Ticks count subsystem activity since boot.
-use super::nest_kb::{Info, LOCAL};
-use super::platform::{nest_screen, nest_serial as print};
+#[path = "nest_host.rs"]
+mod host;
+use super::nest_kb::{lookup, Info, LOCAL, UNKNOWN};
+use super::platform::{nest_request, nest_screen, nest_serial as print};
 use crate::calc;
 use core::sync::atomic::{AtomicU32, Ordering};
+use host::Snapshot;
 
 pub enum Unit {
     Shell,
@@ -49,6 +52,9 @@ pub const FOOTER: usize = 528;
 pub struct Nest {
     pub page: Page,
     pub selected: usize,
+    hosts: Snapshot,
+    list_id: u32,
+    awaiting_list: bool,
 }
 
 impl Nest {
@@ -56,6 +62,9 @@ impl Nest {
         Self {
             page: Page::Closed,
             selected: 0,
+            hosts: Snapshot::EMPTY,
+            list_id: 0,
+            awaiting_list: false,
         }
     }
 
@@ -63,11 +72,54 @@ impl Nest {
         self.page = Page::List;
         self.selected = 0;
         print("\x1b[?1049h");
+        self.refresh();
         self.render();
     }
 
     pub fn len(&self) -> usize {
-        LOCAL.len()
+        LOCAL.len() + self.hosts.len
+    }
+
+    fn refresh(&mut self) {
+        self.selected = 0;
+        self.hosts.len = 0;
+        self.list_id = self.list_id.wrapping_add(1);
+        self.awaiting_list = true;
+        nest_request("LIST", self.list_id, "");
+    }
+
+    pub fn receive(&mut self, frame: &str) {
+        let (header, data) = frame.split_once('\n').unwrap_or((frame, ""));
+        let Some(id) = header
+            .strip_prefix("NEST_LIST ")
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            return;
+        };
+        if !self.awaiting_list || self.page == Page::Closed || self.list_id != id {
+            return;
+        }
+        if let Some(snapshot) = Snapshot::parse(data) {
+            self.awaiting_list = false;
+            self.hosts = snapshot;
+            self.render();
+        }
+    }
+
+    pub fn source(&self) -> &'static str {
+        if self.hosts.len > 0 {
+            "Corvus + host"
+        } else {
+            "Corvus only"
+        }
+    }
+
+    pub fn name(&self, index: usize) -> &str {
+        if index < LOCAL.len() {
+            LOCAL[index].name
+        } else {
+            self.hosts.get(index - LOCAL.len()).name.get()
+        }
     }
 
     pub fn first(&self) -> usize {
@@ -75,10 +127,22 @@ impl Nest {
     }
 
     pub fn info(&self, index: usize) -> &Info {
-        &LOCAL[index]
+        if index < LOCAL.len() {
+            &LOCAL[index]
+        } else {
+            lookup(self.name(index)).unwrap_or(&UNKNOWN)
+        }
     }
 
     pub fn metric(&self, index: usize, digits: &mut [u8; 20], mut emit: impl FnMut(&str)) {
+        if index >= LOCAL.len() {
+            let row = self.hosts.get(index - LOCAL.len());
+            emit(row.cpu.get());
+            emit("% / ");
+            emit(row.mem.get());
+            emit("%");
+            return;
+        }
         emit(calc::format(
             COUNTS[index].load(Ordering::Relaxed) as i64,
             digits,
@@ -126,7 +190,7 @@ impl Nest {
             (Page::List, Action::NextPage) => {
                 self.selected = (self.first() + VISIBLE).min(self.len() - 1)
             }
-            (Page::List, Action::Refresh) => {}
+            (Page::List, Action::Refresh) => self.refresh(),
             (Page::List, Action::Enter) => self.page = Page::Detail,
             (Page::Detail, Action::Back) => self.page = Page::List,
             (Page::List, Action::Back) => {
@@ -142,13 +206,15 @@ impl Nest {
 
     fn render(&self) {
         nest_screen(self);
-        print("\x1b[2J\x1b[HNEST  /  Corvus\n\n");
+        print("\x1b[2J\x1b[HNEST  /  ");
+        print(self.source());
+        print("  /  ticks or host %CPU / %MEM\n\n");
         match self.page {
             Page::List => {
                 for index in self.first()..self.len().min(self.first() + VISIBLE) {
                     let entry = self.info(index);
                     print(if index == self.selected { "> " } else { "  " });
-                    print(entry.name);
+                    print(self.name(index));
                     print("  ");
                     let mut digits = [0; 20];
                     self.metric(index, &mut digits, print);
@@ -162,13 +228,9 @@ impl Nest {
             }
             Page::Detail => {
                 let Info {
-                    name,
-                    what,
-                    why,
-                    stop,
-                    ..
+                    what, why, stop, ..
                 } = self.info(self.selected);
-                print(name);
+                print(self.name(self.selected));
                 print("\nWHAT  ");
                 print(what);
                 print("\nWHY   ");

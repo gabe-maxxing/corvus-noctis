@@ -115,4 +115,18 @@ fn shell_contract() {
     assert!(take().contains("> tablet"));
     input(&mut s, b"qcalc 6*7\r");
     assert!(take().ends_with("42\ncorvus> "));
+
+    s.run_as_typed("nest"); let list = take(); assert!(list.contains("\x1eNEST LIST 2\n"));
+    input(&mut s,b"\x1eNEST_LIST 1\n9.0 1.0 stale\x1f");
+    assert_eq!(take(), "");
+    input(&mut s,b"\x1eNEST_LIST 2\n3.5 1.0 QEMULauncher\nbroken\x1f");
+    assert_eq!(s.nest.len(), 6); assert_eq!(take(), "");
+    input(&mut s,b"\x1eNEST_LIST 2\n3.5 1.0 QEMULauncher\n1.1 0.2 Google Chrome Helper (Renderer)\x1f");
+    assert!(take().contains("3.5% / 1.0%"));
+    for _ in 0..6 { input(&mut s,b"\x1b[B"); take(); }
+    input(&mut s,b"\r"); let detail = take();
+    assert!(detail.contains("QEMULauncher\nWHAT  Runs a QEMU virtual machine for UTM."));
+    assert!(!detail.contains("\x1eNEST"));
+    input(&mut s,b"q\x1b[B\r"); assert!(take().contains("isolated Chrome component"));
+    input(&mut s,b"qq"); take();
 }

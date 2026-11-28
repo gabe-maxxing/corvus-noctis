@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import urllib.error
-from diogenes_bridge import Bridge, Protocol, ask, safe_reply, system_prompt, PERSONA
+from diogenes_bridge import Bridge, Protocol, ask, safe_reply, system_prompt, PERSONA, process_snapshot
 
 
 class DiogenesTests(unittest.TestCase):
@@ -17,6 +17,16 @@ class DiogenesTests(unittest.TestCase):
         p.feed(b"\x1eDIO " + b"x" * 300 + b"\n")
         p.feed(b"\x1ewrong\n")
         self.assertEqual(questions, ["why?"])
+
+    def test_host_snapshot(self):
+        data = b" 30.2 2.1 /Applications/Test App/Test App\ninvalid\n"
+        data += b"".join(f"{i}.0 0.1 process {i}\n".encode() for i in range(20))
+        with patch("subprocess.run") as run:
+            run.return_value.stdout = data
+            rows = process_snapshot().splitlines()
+            self.assertEqual(len(rows), 15)
+            self.assertEqual(rows[:2], [b"30.2 2.1 Test App", b"19.0 0.1 process 19"])
+            self.assertEqual(run.call_args.args[0][-1], "pcpu=,pmem=,comm=")
 
     def test_persona_and_local_request(self):
         self.assertIn("Diogenes of Sinope", system_prompt(PERSONA))

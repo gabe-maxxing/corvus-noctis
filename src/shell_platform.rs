@@ -96,3 +96,20 @@ pub fn nest_screen(view: &super::nest::Nest) {
     #[cfg(test)]
     let _ = view;
 }
+
+pub fn nest_request(op: &str, id: u32, name: &str) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        #[cfg(target_os = "none")]
+        let send = crate::uart::protocol;
+        #[cfg(test)]
+        let send = print;
+        super::nest::count(super::nest::Unit::Bridge);
+        send("\x1eNEST "); send(op); send(" ");
+        send(calc::format(id as i64, &mut [0;20]));
+        if !name.is_empty() { send(" "); send(name); }
+        send("\n");
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (op, id, name);
+}
