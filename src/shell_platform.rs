@@ -97,7 +97,7 @@ pub fn nest_screen(view: &super::nest::Nest) {
     let _ = view;
 }
 
-pub fn nest_request(op: &str, id: u32, name: &str) {
+pub fn nest_request(op: &str, id: u32, name: &str, context: &str) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         #[cfg(target_os = "none")]
@@ -108,8 +108,9 @@ pub fn nest_request(op: &str, id: u32, name: &str) {
         send("\x1eNEST "); send(op); send(" ");
         send(calc::format(id as i64, &mut [0;20]));
         if !name.is_empty() { send(" "); send(name); }
+        if !context.is_empty() { send("\t"); send(context); }
         send("\n");
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (op, id, name);
+    let _ = (op, id, name, context);
 }

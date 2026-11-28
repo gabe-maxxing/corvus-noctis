@@ -5,7 +5,7 @@ use super::nest_kb::{lookup, Info, LOCAL, UNKNOWN};
 use super::platform::{nest_request, nest_screen, nest_serial as print};
 use crate::calc;
 use core::sync::atomic::{AtomicU32, Ordering};
-use host::Snapshot;
+use host::{Snapshot, Text};
 
 pub enum Unit {
     Shell,
@@ -31,6 +31,7 @@ pub enum Page {
     Closed,
     List,
     Detail,
+    More,
 }
 #[derive(Clone, Copy)]
 pub enum Action {
@@ -49,12 +50,33 @@ pub const ROW_HEIGHT: usize = 50;
 pub const VISIBLE: usize = 8;
 pub const FOOTER: usize = 528;
 
+struct Guess([Text<192>; 3]);
+
+impl Guess {
+    fn parse(data: &str) -> Option<Self> {
+        let mut lines = data.lines();
+        let mut parsed = [Text::EMPTY; 3];
+        for (i, label) in ["WHAT: ", "WHY: ", "STOP: "].iter().enumerate() {
+            let value = lines.next()?.strip_prefix(label)?.trim();
+            if value.split_ascii_whitespace().count() > 20 {
+                return None;
+            }
+            parsed[i] = Text::parse(value)?;
+        }
+        lines.next().is_none().then_some(Self(parsed))
+    }
+}
+
 pub struct Nest {
     pub page: Page,
     pub selected: usize,
     hosts: Snapshot,
     list_id: u32,
     awaiting_list: bool,
+    query_id: u32,
+    deadline: Option<u64>,
+    guess: Option<Guess>,
+    more: Text<600>,
 }
 
 impl Nest {
@@ -65,6 +87,10 @@ impl Nest {
             hosts: Snapshot::EMPTY,
             list_id: 0,
             awaiting_list: false,
+            query_id: 0,
+            deadline: None,
+            guess: None,
+            more: Text::EMPTY,
         }
     }
 
@@ -85,24 +111,95 @@ impl Nest {
         self.hosts.len = 0;
         self.list_id = self.list_id.wrapping_add(1);
         self.awaiting_list = true;
-        nest_request("LIST", self.list_id, "");
+        nest_request("LIST", self.list_id, "", "");
     }
 
     pub fn receive(&mut self, frame: &str) {
         let (header, data) = frame.split_once('\n').unwrap_or((frame, ""));
-        let Some(id) = header
-            .strip_prefix("NEST_LIST ")
-            .and_then(|s| s.parse::<u32>().ok())
-        else {
+        let Some((op, tag)) = header.split_once(' ') else {
             return;
         };
-        if !self.awaiting_list || self.page == Page::Closed || self.list_id != id {
+        let Ok(id) = tag.parse::<u32>() else {
+            return;
+        };
+        if self.page == Page::Closed {
             return;
         }
-        if let Some(snapshot) = Snapshot::parse(data) {
-            self.awaiting_list = false;
-            self.hosts = snapshot;
+        match op {
+            "NEST_LIST" if self.awaiting_list && self.list_id == id => {
+                let Some(snapshot) = Snapshot::parse(data) else {
+                    return;
+                };
+                self.awaiting_list = false;
+                self.hosts = snapshot;
+            }
+            "NEST_GUESS"
+                if self.page == Page::Detail && self.query_id == id && self.deadline.is_some() =>
+            {
+                self.guess = Guess::parse(data);
+                self.deadline = None;
+            }
+            "NEST_MORE"
+                if self.page == Page::More && self.query_id == id && self.deadline.is_some() =>
+            {
+                self.more = Text::parse(data).unwrap_or(Text::EMPTY);
+                self.deadline = None;
+            }
+            _ => return,
+        }
+        self.render();
+    }
+
+    pub fn tick(&mut self, now: u64) -> bool {
+        if self.deadline.is_some_and(|end| now >= end) {
+            self.deadline = None;
             self.render();
+            return true;
+        }
+        false
+    }
+
+    fn query(&mut self, op: &str, now: u64, context: &str) {
+        self.query_id = self.query_id.wrapping_add(1);
+        self.deadline = Some(now.saturating_add(45_000));
+        nest_request(op, self.query_id, self.name(self.selected), context);
+    }
+
+    fn detail(&mut self, index: usize, now: u64) {
+        self.selected = index;
+        self.page = Page::Detail;
+        self.guess = None;
+        if core::ptr::eq(self.info(index), &UNKNOWN) {
+            self.query("GUESS", now, "");
+        }
+    }
+
+    pub fn lines(&self) -> [&str; 3] {
+        if let Some(Guess(lines)) = &self.guess {
+            [lines[0].get(), lines[1].get(), lines[2].get()]
+        } else {
+            let info = self.info(self.selected);
+            [info.what, info.why, info.stop]
+        }
+    }
+
+    pub fn attribution(&self) -> &'static str {
+        if self.guess.is_some() {
+            "(AI guess)"
+        } else if self.deadline.is_some() {
+            "Asking locally..."
+        } else {
+            ""
+        }
+    }
+
+    pub fn more_text(&self) -> &str {
+        if self.deadline.is_some() {
+            "Asking dio locally..."
+        } else if self.more.get().is_empty() {
+            "Dio is offline."
+        } else {
+            self.more.get()
         }
     }
 
@@ -126,7 +223,7 @@ impl Nest {
         self.selected / VISIBLE * VISIBLE
     }
 
-    pub fn info(&self, index: usize) -> &Info {
+    pub fn info(&self, index: usize) -> &'static Info {
         if index < LOCAL.len() {
             &LOCAL[index]
         } else {
@@ -157,6 +254,7 @@ impl Nest {
         if (FOOTER..FOOTER + 52).contains(&y) {
             return match x {
                 16..=141 => Some(Action::Back),
+                158..=355 if self.page == Page::Detail => Some(Action::Enter),
                 158..=303 if self.page == Page::List => Some(Action::Refresh),
                 476..=617 if self.page == Page::List && self.first() > 0 => {
                     Some(Action::PreviousPage)
@@ -176,13 +274,12 @@ impl Nest {
         None
     }
 
-    pub fn act(&mut self, action: Action) {
+    pub fn act(&mut self, action: Action, now: u64) {
         match (self.page, action) {
             (Page::List, Action::Up) => self.selected = self.selected.saturating_sub(1),
             (Page::List, Action::Down) => self.selected = (self.selected + 1).min(self.len() - 1),
             (Page::List, Action::Open(index)) if index < self.len() => {
-                self.selected = index;
-                self.page = Page::Detail;
+                self.detail(index, now);
             }
             (Page::List, Action::PreviousPage) => {
                 self.selected = self.first().saturating_sub(VISIBLE)
@@ -191,8 +288,20 @@ impl Nest {
                 self.selected = (self.first() + VISIBLE).min(self.len() - 1)
             }
             (Page::List, Action::Refresh) => self.refresh(),
-            (Page::List, Action::Enter) => self.page = Page::Detail,
-            (Page::Detail, Action::Back) => self.page = Page::List,
+            (Page::List, Action::Enter) => self.detail(self.selected, now),
+            (Page::Detail, Action::Enter) => {
+                self.page = Page::More;
+                self.more = Text::EMPTY;
+                self.query("MORE", now, self.info(self.selected).what);
+            }
+            (Page::More, Action::Back) => {
+                self.deadline = None;
+                self.page = Page::Detail;
+            }
+            (Page::Detail, Action::Back) => {
+                self.deadline = None;
+                self.page = Page::List;
+            }
             (Page::List, Action::Back) => {
                 self.page = Page::Closed;
                 nest_screen(self);
@@ -227,9 +336,7 @@ impl Nest {
                 print("\nUp/Down  Enter details  R refresh  Esc/q back\n");
             }
             Page::Detail => {
-                let Info {
-                    what, why, stop, ..
-                } = self.info(self.selected);
+                let [what, why, stop] = self.lines();
                 print(self.name(self.selected));
                 print("\nWHAT  ");
                 print(what);
@@ -237,7 +344,15 @@ impl Nest {
                 print(why);
                 print("\nSTOP  ");
                 print(stop);
-                print("\n\nEsc/q back\n");
+                print("\n");
+                print(self.attribution());
+                print("\nAsk dio ⏎    Esc/q back\n");
+            }
+            Page::More => {
+                print(self.name(self.selected));
+                print("  /  Ask dio\n");
+                print(self.more_text());
+                print("\nEsc/q back\n");
             }
             Page::Closed => {}
         }

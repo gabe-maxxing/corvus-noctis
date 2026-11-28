@@ -17,7 +17,10 @@ FOOTER = b"Esc/q back\r\n"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("process", help="executable name currently in the host's top 15 by CPU")
-    name = parser.parse_args().process.encode("ascii")
+    parser.add_argument("--expect-guess", action="store_true", help="require a real local model answer")
+    parser.add_argument("--ask", action="store_true", help="exercise the explicit Ask dio action")
+    args = parser.parse_args()
+    name = args.process.encode("ascii")
     subprocess.run(["cargo", "build", "--release"], cwd=ROOT, check=True)
     PROOF.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
@@ -43,8 +46,22 @@ def main():
             vm.stdin.write(b"\r")
             detail = read_until(vm.stdout, FOOTER)
             assert name+b"\r\nWHAT  " in detail and b"\r\nWHY   " in detail and b"\r\nSTOP  " in detail
+            if args.expect_guess:
+                if b"(AI guess)" not in detail:
+                    detail = read_until(vm.stdout, FOOTER, timeout=48)
+                assert b"(AI guess)" in detail
             qmp.call("screendump", filename=str(PROOF / "nest-live.ppm"))
             print(detail[detail.index(name+b"\r\nWHAT"):].decode().strip())
+            if args.ask:
+                vm.stdin.write(b"\r")
+                answer = read_until(vm.stdout, FOOTER)
+                if b"Asking dio locally..." in answer:
+                    answer += read_until(vm.stdout, FOOTER, timeout=48)
+                final = answer.split(b" /  Ask dio\r\n")[-1].split(FOOTER)[0].strip()
+                assert final and final not in (b"Dio is offline.", b"Asking dio locally...")
+                print("PASS: explicit Ask dio returned a local answer")
+                vm.stdin.write(b"q")
+                read_until(vm.stdout, FOOTER)
             vm.stdin.write(b"qqcalc 6*7\r")
             reply = read_until(vm.stdout, PROMPT)
             if b"42\r\n" not in reply:

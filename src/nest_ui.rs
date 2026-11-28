@@ -91,18 +91,24 @@ impl Console {
                 }
             }
             Page::Detail => {
-                let info = view.info(view.selected);
+                self.nest_button(158, 198, "Ask dio  Enter");
+                self.big_text(view.attribution(), 510, 26, 1, GOLD);
+                let [what, why, stop] = view.lines();
                 let name = view.name(view.selected);
                 self.big_text(name, 26, 84, if name.len() <= 36 { 2 } else { 1 }, TEXT);
-                for (i, (label, text)) in
-                    [("WHAT", info.what), ("WHY", info.why), ("STOP", info.stop)]
-                        .iter()
-                        .enumerate()
+                for (i, (label, text)) in [("WHAT", what), ("WHY", why), ("STOP", stop)]
+                    .iter()
+                    .enumerate()
                 {
                     let y = 156 + i * 116;
                     self.big_text(label, 32, y, 1, GOLD);
                     self.nest_paragraph(text, y + 28, 4);
                 }
+            }
+            Page::More => {
+                self.big_text("Ask dio", 26, 84, 2, GOLD);
+                self.big_text(view.name(view.selected), 32, 148, 1, TEXT);
+                self.nest_paragraph(view.more_text(), 192, 15);
             }
             Page::Closed => {}
         }

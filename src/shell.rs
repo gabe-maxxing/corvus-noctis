@@ -135,6 +135,7 @@ impl Shell {
     pub fn tick(&mut self, now_ms: u64) {
         if now_ms != self.now_ms { nest::count(Unit::Timer); }
         self.now_ms = now_ms;
+        self.nest.tick(now_ms);
         if self.escape == 1 && self.nest.page != Page::Closed && now_ms >= self.escape_deadline {
             self.escape = 0;
             self.nest_action(Action::Back);
@@ -325,7 +326,7 @@ impl Shell {
     }
 
     pub fn nest_action(&mut self, action: Action) {
-        self.nest.act(action);
+        self.nest.act(action, platform::clock(self.now_ms));
         if self.nest.page == Page::Closed { self.prompt(); }
     }
 

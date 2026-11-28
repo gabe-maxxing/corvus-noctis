@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import urllib.error
-from diogenes_bridge import Bridge, Protocol, ask, safe_reply, system_prompt, PERSONA, process_snapshot
+from diogenes_bridge import Bridge, Protocol, ask, safe_reply, system_prompt, PERSONA, process_snapshot, nest_answer
 
 
 class DiogenesTests(unittest.TestCase):
@@ -27,6 +27,19 @@ class DiogenesTests(unittest.TestCase):
             self.assertEqual(len(rows), 15)
             self.assertEqual(rows[:2], [b"30.2 2.1 Test App", b"19.0 0.1 process 19"])
             self.assertEqual(run.call_args.args[0][-1], "pcpu=,pmem=,comm=")
+
+    def test_nest_uses_local_model_and_validates_each_line(self):
+        valid = {"WHAT":"A worker.", "WHY":"Busy queues.", "STOP":"Jobs pause."}
+        with patch("diogenes_bridge.local_chat") as chat:
+            chat.return_value = json.dumps(valid).encode()
+            self.assertEqual(nest_answer(b"GUESS", "new helper"),
+                             b"WHAT: A worker.\nWHY: Busy queues.\nSTOP: Jobs pause.")
+            self.assertEqual(chat.call_args.args[0], "gemma3:270m")
+            for invalid in [b"junk", b"{}", json.dumps(dict(valid, WHAT="word "*21)).encode()]:
+                chat.return_value = invalid
+                self.assertEqual(nest_answer(b"GUESS", "new helper"), b"")
+            chat.side_effect = OSError("offline")
+            self.assertEqual(nest_answer(b"GUESS", "new helper"), b"")
 
     def test_persona_and_local_request(self):
         self.assertIn("Diogenes of Sinope", system_prompt(PERSONA))

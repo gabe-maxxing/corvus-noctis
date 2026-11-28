@@ -129,4 +129,20 @@ fn shell_contract() {
     assert!(!detail.contains("\x1eNEST"));
     input(&mut s,b"q\x1b[B\r"); assert!(take().contains("isolated Chrome component"));
     input(&mut s,b"qq"); take();
+
+    s.run_as_typed("nest"); take();
+    input(&mut s,b"\x1eNEST_LIST 3\n8.0 0.3 unfamiliar worker\x1f"); take();
+    s.nest_action(shell::nest::Action::Open(6));
+    assert!(take().contains("\x1eNEST GUESS 1 unfamiliar worker\n"));
+    input(&mut s,b"\x1eNEST_GUESS 1\nWHAT: A worker.\nWHY: CPU cycles.\nSTOP: Work may pause.\x1f");
+    let guessed = take(); assert!(guessed.contains("(AI guess)") && guessed.contains("WHAT  A worker."));
+    input(&mut s,b"\r"); assert!(take().contains("NEST MORE 2 unfamiliar worker"));
+    input(&mut s,b"q\x1eNEST_MORE 2\nlate\x1f"); assert!(!take().contains("late"));
+    input(&mut s,b"q\r"); take();
+    let invalid = format!("\x1eNEST_GUESS 3\nWHAT: {}\nWHY: busy\nSTOP: pause\x1f", "word ".repeat(21));
+    input(&mut s,invalid.as_bytes()); let offline = take();
+    assert!(offline.contains("unknown, ask dio") && !offline.contains("(AI guess)"));
+    input(&mut s,b"q\r"); take(); s.tick(300_000);
+    assert!(take().contains("unknown, ask dio"));
+    input(&mut s,b"qq"); take();
 }
