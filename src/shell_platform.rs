@@ -93,18 +93,27 @@ pub fn nest_screen(view: &super::nest::Nest) {
             console.draw_nest(view);
         }
     }
+    #[cfg(target_arch = "wasm32")]
+    { crate::state().nest_dirty = true; crate::describe_nest(view); }
     #[cfg(test)]
     let _ = view;
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = corvusNestRequest)]
+    fn browser_nest_request(op: &str, id: u32, name: &str, context: &str);
+}
+
 pub fn nest_request(op: &str, id: u32, name: &str, context: &str) {
+    super::nest::count(super::nest::Unit::Bridge);
     #[cfg(not(target_arch = "wasm32"))]
     {
         #[cfg(target_os = "none")]
         let send = crate::uart::protocol;
         #[cfg(test)]
         let send = print;
-        super::nest::count(super::nest::Unit::Bridge);
         send("\x1eNEST "); send(op); send(" ");
         send(calc::format(id as i64, &mut [0;20]));
         if !name.is_empty() { send(" "); send(name); }
@@ -112,5 +121,5 @@ pub fn nest_request(op: &str, id: u32, name: &str, context: &str) {
         send("\n");
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (op, id, name, context);
+    browser_nest_request(op, id, name, context);
 }

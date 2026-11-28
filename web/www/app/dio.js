@@ -20,7 +20,7 @@ var persona = null;
 var engine = null;
 var loading = null;
 
-function withTimeout(promise, ms) {
+export function withTimeout(promise, ms) {
   return new Promise(function (resolve, reject) {
     var timer = setTimeout(function () { reject(new Error("timeout")); }, ms);
     promise.then(function (v) { clearTimeout(timer); resolve(v); }, function (e) { clearTimeout(timer); reject(e); });
@@ -42,7 +42,7 @@ function systemPrompt() {
     });
 }
 
-function hasWebGPU() {
+export function hasWebGPU() {
   if (!navigator.gpu) return Promise.resolve(false);
   return navigator.gpu.requestAdapter().then(function (a) { return !!a; }, function () { return false; });
 }
@@ -54,10 +54,12 @@ function ollamaModel() {
     .catch(function () { return null; });
 }
 
+export function webLLM() { return dynamicImport(WEBLLM_URL); }
+
 function loadWebLLM(progress) {
   if (engine) return Promise.resolve(engine);
   if (!loading) {
-    loading = dynamicImport(WEBLLM_URL).then(function (webllm) {
+    loading = webLLM().then(function (webllm) {
       return webllm.CreateMLCEngine(MODEL, {
         initProgressCallback: function (report) { progress(report.progress || 0, report.text || ""); },
       });

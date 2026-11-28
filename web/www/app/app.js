@@ -3,6 +3,7 @@
 // pointer events.
 import init, * as corvus from "./pkg/corvus_web.js";
 import * as dioModule from "./dio.js";
+import { connectNest } from "./nest.js";
 
 var canvas = document.getElementById("screen");
 var ctx = canvas.getContext("2d");
@@ -19,7 +20,15 @@ var listeners = []; // other modules (tour, chips) hear about every submitted li
 export var COLS = 76;
 export var HELP = { x: 572, y: 16, w: 212, h: 120 };
 
+var nestImport = document.getElementById("nest-import");
+window.corvusNestLabel = function (text) {
+  canvas.setAttribute("aria-label", text);
+  if (text === "Corvus OS console" || status.textContent.indexOf("Loading local Nest model") === 0) setStatus("running");
+};
+connectNest(corvus, setStatus);
+
 export function draw() {
+  nestImport.hidden = !corvus.nest_list();
   var bytes = new Uint8ClampedArray(wasm.memory.buffer, corvus.pixels(), W * H * 4);
   ctx.putImageData(new ImageData(bytes, W, H), 0, 0);
 }
@@ -225,7 +234,8 @@ webCommand("dio", function (question) {
 // --- input ---------------------------------------------------------------
 // Keep modal keys out of shell history and the web-only command mirror.
 document.addEventListener("keydown", function (event) {
-  if (!wasm || !corvus.nest_active()) return;
+  if (!wasm || !corvus.nest_active() || event.altKey || event.metaKey || event.ctrlKey ||
+      (event.target !== input && event.target !== canvas && event.target !== document.body)) return;
   var keys = { ArrowUp: [27,91,65], ArrowDown: [27,91,66], Enter: [13],
     Escape: [113], q: [113], r: [114], R: [114] };
   var bytes = keys[event.key];
@@ -267,7 +277,7 @@ var down = false;
 function press(clientX, clientY) {
   if (busy) return;
   var p = toFramebuffer(clientX, clientY);
-  if (hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
+  if (!corvus.nest_active() && hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
   down = true;
   corvus.pointer(p[0], p[1], true);
   draw();

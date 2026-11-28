@@ -24,6 +24,7 @@ var CORE = [
   "app/app.js",
   "app/tour.js",
   "app/dio.js",
+  "app/nest.js",
   "app/diogenes.md",
   "app/pkg/corvus_web.js",
   "app/pkg/corvus_web_bg.wasm",

@@ -28,13 +28,14 @@ unsafe impl<T> Sync for Global<T> {}
 
 static CONSOLE: Global<Option<Console>> = Global(UnsafeCell::new(None));
 static SHELL: Global<Shell> = Global(UnsafeCell::new(Shell::new()));
-static STATE: Global<State> = Global(UnsafeCell::new(State { logo: None, frame: 0, next_frame_ms: 0.0, pressed: false }));
+static STATE: Global<State> = Global(UnsafeCell::new(State { logo: None, frame: 0, next_frame_ms: 0.0, pressed: false, nest_dirty: false }));
 
 struct State {
     logo: Option<Frames>,
     frame: usize,
     next_frame_ms: f64,
     pressed: bool,
+    nest_dirty: bool,
 }
 
 fn screen() -> Option<&'static mut Console> {
@@ -103,6 +104,39 @@ pub fn key(byte: u8) {
 #[wasm_bindgen]
 pub fn nest_active() -> bool { shell().nest.page != shell::nest::Page::Closed }
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name = corvusNestLabel)]
+    fn nest_label(value: &str);
+}
+
+/// Publish a text equivalent without introducing multi-value wasm returns.
+fn describe_nest(view: &shell::nest::Nest) {
+    if view.page == shell::nest::Page::Closed { nest_label("Corvus OS console"); }
+    else {
+        let mut text = String::new();
+        view.describe(|part| text.push_str(part));
+        nest_label(&text);
+    }
+}
+
+#[wasm_bindgen]
+pub fn nest_list() -> bool { shell().nest.page == shell::nest::Page::List }
+
+#[wasm_bindgen]
+pub fn nest_import(snapshot: &str) -> bool { shell().nest.import_snapshot(snapshot) }
+
+#[wasm_bindgen]
+pub fn nest_receive(frame: &str) {
+    if frame.len() <= 2048 {
+        shell::nest::count(shell::nest::Unit::Bridge);
+        shell().nest.receive(frame);
+    }
+}
+
+#[wasm_bindgen]
+pub fn nest_pending(id: u32) -> bool { shell().nest.pending(id) }
+
 /// Pointer/touch in framebuffer pixels. Mirrors the kernel's tablet handler:
 /// press inside HELP draws it pressed and runs `help` as if typed.
 #[wasm_bindgen]
@@ -132,10 +166,9 @@ pub fn pointer(x: u32, y: u32, down: bool) {
 /// Advances the logo animation; returns true when pixels changed.
 #[wasm_bindgen]
 pub fn tick(now_ms: f64) -> bool {
-    if nest_active() {
-        shell().tick(now_ms.max(0.0) as u64);
-        return false;
-    }
+    shell().tick(now_ms.max(0.0) as u64);
+    if core::mem::take(&mut state().nest_dirty) { return true; }
+    if nest_active() { return false; }
     let s = state();
     let (Some(frames), Some(console)) = (s.logo.as_ref(), screen()) else {
         return false;

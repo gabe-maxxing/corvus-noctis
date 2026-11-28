@@ -50,6 +50,7 @@ impl Console {
         self.nest_button(16, 126, "Back  Q");
         match view.page {
             Page::List => {
+                self.big_text("Up/Down   Enter details", 526, 26, 1, MUTED);
                 self.big_text("NAME", 38, 76, 1, MUTED);
                 self.big_text("TICKS | %CPU/%MEM", 405, 76, 1, MUTED);
                 self.big_text("STOP BADGE", 606, 76, 1, MUTED);

@@ -45,6 +45,7 @@ macro_rules! entry {
 }
 
 // Order matches the activity counters in nest.rs.
+#[cfg(not(target_arch = "wasm32"))]
 pub static LOCAL: &[Info] = &[
     entry!(
         "shell",
@@ -88,6 +89,26 @@ pub static LOCAL: &[Info] = &[
         "Requests and replies cost work. Model inference runs on the host.",
         "Host answers would stop. The guest shell would keep working."
     ),
+];
+
+// The browser runs the shared dispatcher with canvas, DOM input and local inference.
+#[cfg(target_arch = "wasm32")]
+pub static LOCAL: &[Info] = &[
+    entry!("shell", System, "Runs the shared Corvus shell in WebAssembly.",
+        "Each submitted command counts once. Evaluation and drawing take time.",
+        "The browser console would stop accepting commands."),
+    entry!("canvas", System, "Displays the WebAssembly framebuffer in this tab.",
+        "Console writes and viewer redraws update pixels.",
+        "The screen would stop updating."),
+    entry!("pointer", Careful, "Dispatches mouse and touch events from the canvas.",
+        "Each pointer event maps screen coordinates onto a control.",
+        "Touch and mouse controls would stop. Keyboard input would still work."),
+    entry!("timer", System, "Tracks the browser clock for shell deadlines.",
+        "Each observed time change on an animation frame or timer wake counts once.",
+        "Scheduled updates and shell timeouts would stall."),
+    entry!("dio bridge", Safe, "Connects the web viewer to its local inference backend.",
+        "Requests and replies count as ticks. Generating tokens uses the GPU or CPU.",
+        "Local answers would stop. Known entries would still open."),
 ];
 
 pub static UNKNOWN: Info = entry!("unknown", Careful, "unknown, ask dio",

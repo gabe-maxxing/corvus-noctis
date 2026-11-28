@@ -7,6 +7,7 @@ use crate::calc;
 use core::sync::atomic::{AtomicU32, Ordering};
 use host::{Snapshot, Text};
 
+#[derive(Clone, Copy)]
 pub enum Unit {
     Shell,
     Display,
@@ -161,7 +162,13 @@ impl Nest {
 
     fn query(&mut self, op: &str, now: u64, context: &str) {
         self.query_id = self.query_id.wrapping_add(1);
-        self.deadline = Some(now.saturating_add(45_000));
+        // Allow a first-time browser model download before the loopback fallback.
+        let timeout = if cfg!(target_arch = "wasm32") {
+            300_000
+        } else {
+            45_000
+        };
+        self.deadline = Some(now.saturating_add(timeout));
         nest_request(op, self.query_id, self.name(self.selected), context);
     }
 
@@ -203,6 +210,29 @@ impl Nest {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn import_snapshot(&mut self, data: &str) -> bool {
+        if self.page != Page::List || data.len() > 2048 {
+            return false;
+        }
+        let Some(snapshot) = Snapshot::parse(data) else {
+            return false;
+        };
+        if snapshot.len == 0 {
+            return false;
+        }
+        self.hosts = snapshot;
+        self.selected = LOCAL.len();
+        self.awaiting_list = false;
+        self.render();
+        true
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn pending(&self, id: u32) -> bool {
+        self.query_id == id && self.deadline.is_some()
+    }
+
     pub fn source(&self) -> &'static str {
         if self.hosts.len > 0 {
             "Corvus + host"
@@ -240,6 +270,14 @@ impl Nest {
             emit("%");
             return;
         }
+        #[cfg(target_arch = "wasm32")]
+        let index = [
+            Unit::Shell,
+            Unit::Display,
+            Unit::Pointer,
+            Unit::Timer,
+            Unit::Bridge,
+        ][index] as usize;
         emit(calc::format(
             COUNTS[index].load(Ordering::Relaxed) as i64,
             digits,
@@ -315,44 +353,52 @@ impl Nest {
 
     fn render(&self) {
         nest_screen(self);
-        print("\x1b[2J\x1b[HNEST  /  ");
-        print(self.source());
-        print("  /  ticks or host %CPU / %MEM\n\n");
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            print("\x1b[2J\x1b[H");
+            self.describe(print);
+        }
+    }
+
+    pub fn describe(&self, mut emit: impl FnMut(&str)) {
+        emit("NEST  /  ");
+        emit(self.source());
+        emit("  /  ticks or host %CPU / %MEM\n\n");
         match self.page {
             Page::List => {
                 for index in self.first()..self.len().min(self.first() + VISIBLE) {
                     let entry = self.info(index);
-                    print(if index == self.selected { "> " } else { "  " });
-                    print(self.name(index));
-                    print("  ");
+                    emit(if index == self.selected { "> " } else { "  " });
+                    emit(self.name(index));
+                    emit("  ");
                     let mut digits = [0; 20];
-                    self.metric(index, &mut digits, print);
-                    print("  ");
-                    print(entry.badge.symbol());
-                    print(" ");
-                    print(entry.badge.label());
-                    print("\n");
+                    self.metric(index, &mut digits, &mut emit);
+                    emit("  ");
+                    emit(entry.badge.symbol());
+                    emit(" ");
+                    emit(entry.badge.label());
+                    emit("\n");
                 }
-                print("\nUp/Down  Enter details  R refresh  Esc/q back\n");
+                emit("\nUp/Down  Enter details  R refresh  Esc/q back\n");
             }
             Page::Detail => {
                 let [what, why, stop] = self.lines();
-                print(self.name(self.selected));
-                print("\nWHAT  ");
-                print(what);
-                print("\nWHY   ");
-                print(why);
-                print("\nSTOP  ");
-                print(stop);
-                print("\n");
-                print(self.attribution());
-                print("\nAsk dio ⏎    Esc/q back\n");
+                emit(self.name(self.selected));
+                emit("\nWHAT  ");
+                emit(what);
+                emit("\nWHY   ");
+                emit(why);
+                emit("\nSTOP  ");
+                emit(stop);
+                emit("\n");
+                emit(self.attribution());
+                emit("\nAsk dio ⏎    Esc/q back\n");
             }
             Page::More => {
-                print(self.name(self.selected));
-                print("  /  Ask dio\n");
-                print(self.more_text());
-                print("\nEsc/q back\n");
+                emit(self.name(self.selected));
+                emit("  /  Ask dio\n");
+                emit(self.more_text());
+                emit("\nEsc/q back\n");
             }
             Page::Closed => {}
         }
