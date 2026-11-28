@@ -24,7 +24,8 @@ impl Console {
         let (x, y, w, h) = LAUNCHER;
         self.fb.fill(x, y, w, h, PURPLE_DARK);
         self.fb.fill(x, y, 4, h, GOLD);
-        self.big_text("NEST", x + (w - 80) / 2, y + (h - 40) / 2, 2, GOLD);
+        let label_x = x + (w - 80) / 2 + if cfg!(target_arch = "wasm32") { 16 } else { 0 };
+        self.big_text("NEST", label_x, y + (h - 40) / 2, 2, GOLD);
     }
 
     pub fn restore_terminal(&mut self) {

@@ -11,6 +11,7 @@ var CORE = [
   "apple-touch-icon.png",
   "social-preview.png",
   "icons/corvus-logo.png",
+  "icons/nest-icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon-152x152.png",
@@ -28,6 +29,7 @@ var CORE = [
   "app/diogenes.md",
   "app/pkg/corvus_web.js",
   "app/pkg/corvus_web_bg.wasm",
+  // __WASM_SNIPPETS__
 ];
 
 self.addEventListener("install", function (event) {

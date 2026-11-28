@@ -35,6 +35,10 @@ starts in a Corvus serial shell with `help`, `about`, `crow`, `clear` and
 driven by a virtio tablet, mirroring the serial shell. The current board is
 QEMU virt. Dependencies: THIRD_PARTY.md. Design: docs/graphics.md.
 
+## Features
+
+- **Nest** shows guest activity and host CPU usage, explains each task and what stopping it would do, and answers follow-up questions locally.
+
 ## Web edition
 
 Get Corvus: https://gabe-maxxing.github.io/corvus-noctis/ picks the right
@@ -90,8 +94,8 @@ python3 tools/prove_pointer.py
 ## Nest task viewer
 
 Type `nest` or tap **NEST** to browse Corvus and the host from the same screen. Use ↑/↓ and
-Enter, or tap a row. Esc or `q` goes back one screen. `r` takes a fresh
-snapshot. The green, yellow and red badges describe the likely impact of
+Enter, or tap a row. Esc or `q` goes back one screen. Press `s` to sort by name or activity,
+`d` to ask Dio, or `r` for a fresh snapshot. The green, yellow and red badges describe the likely impact of
 stopping a task. All controls are read-only.
 
 The six guest rows count work since boot: shell submissions, console writes
@@ -124,7 +128,7 @@ To reproduce the live QEMU acceptance check on a Mac running a UTM guest
 whose launcher is in the host's top 15:
 
 ```sh
-python3 tools/prove_nest.py QEMULauncher --ask
+python3 tools/prove_nest.py QEMULauncher --ask --flock
 ```
 
 ## Try the touch console

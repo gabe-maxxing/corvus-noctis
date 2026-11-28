@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="24" fill="#0c0a10"/>
+  <!-- nest -->
+  <path d="M20 86 Q64 116 108 86" fill="none" stroke="#a87840" stroke-width="8" stroke-linecap="round"/>
+  <path d="M26 92 L102 80 M28 80 L100 94 M40 98 L90 76" stroke="#a87840" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <!-- crow body -->
+  <path d="M38 84 Q36 52 64 46 Q86 42 92 60 L108 58 L94 68 Q96 80 86 86 Z" fill="#2a1f40" stroke="#5b3f8c" stroke-width="3"/>
+  <!-- eye -->
+  <circle cx="80" cy="56" r="4.5" fill="#ffd166"/>
+  <!-- lantern glow -->
+  <circle cx="64" cy="24" r="10" fill="#ffd166" opacity="0.18"/>
+  <circle cx="64" cy="24" r="4" fill="#ffd166"/>
+</svg>

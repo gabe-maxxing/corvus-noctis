@@ -20,6 +20,11 @@ var listeners = []; // other modules (tour, chips) hear about every submitted li
 export var COLS = 76;
 export var HELP = { x: 572, y: 16, w: 212, h: 120 };
 
+// The bitmap and the tap target live in Rust. Paint the supplied vector icon
+// inside the web launcher's left margin after copying the framebuffer.
+var nestIcon = new Image();
+nestIcon.onload = function () { if (wasm) draw(); };
+nestIcon.src = "../icons/nest-icon.svg";
 var nestImport = document.getElementById("nest-import");
 window.corvusNestLabel = function (text) {
   canvas.setAttribute("aria-label", text);
@@ -31,6 +36,9 @@ export function draw() {
   nestImport.hidden = !corvus.nest_list();
   var bytes = new Uint8ClampedArray(wasm.memory.buffer, corvus.pixels(), W * H * 4);
   ctx.putImageData(new ImageData(bytes, W, H), 0, 0);
+  if (!corvus.nest_active() && nestIcon.complete && nestIcon.naturalWidth) {
+    ctx.drawImage(nestIcon, 406, 61, 36, 36);
+  }
 }
 
 export function onCommand(fn) { listeners.push(fn); }

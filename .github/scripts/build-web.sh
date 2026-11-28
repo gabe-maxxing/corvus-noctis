@@ -46,7 +46,14 @@ cp "$root/dist/install.sh" "$www/install.sh"
 cp "$root/diogenes/DIOGENES.md" "$www/app/diogenes.md"
 cp "$root/docs/brand/social-preview.png" "$www/social-preview.png"
 cp "$root/docs/brand/corvus-logo.png" "$www/icons/corvus-logo.png"
-sed "s|__VERSION__|$version|" "$www/sw.template.js" > "$www/sw.js"
+# wasm-bindgen puts imported inline JS under a content-dependent directory.
+# Include it on first install so the console can start with the host offline.
+snippets=$(cd "$www" && for file in app/pkg/snippets/*/*.js; do
+  [ -f "$file" ] || continue
+  printf '"%s",' "$file"
+done)
+sed -e "s|__VERSION__|$version|" -e "s|// __WASM_SNIPPETS__|$snippets|" \
+  "$www/sw.template.js" > "$www/sw.js"
 
 echo "== ES2017 check (iOS 12)"
 for js in "$glue" "$www/sw.js" "$www"/*.js "$www"/app/*.js; do
