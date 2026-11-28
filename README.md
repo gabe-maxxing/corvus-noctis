@@ -138,3 +138,5 @@ code, record its pinned revision and license and include required notices.
 ## License
 
 MIT, see LICENSE. Personal Corvus artwork in `assets/` is not part of the repo.
+
+> [`sudo support corvus  // goal: €1,000`](https://corvus.gent/support)
