@@ -17,6 +17,11 @@ class DiogenesTests(unittest.TestCase):
         p.feed(b"\x1eDIO " + b"x" * 300 + b"\n")
         p.feed(b"\x1ewrong\n")
         self.assertEqual(questions, ["why?"])
+        requests = []
+        p = Protocol(questions.append, nest=requests.append)
+        context = b"MORE 123 helper\t" + b"x" * 576
+        p.feed(b"\x1eNEST " + context + b"\n")
+        self.assertEqual(requests, [context])
 
     def test_host_snapshot(self):
         data = b" 30.2 2.1 /Applications/Test App/Test App\ninvalid\n"
@@ -51,6 +56,7 @@ class DiogenesTests(unittest.TestCase):
             self.assertEqual(args[0].full_url, "http://127.0.0.1:11434/api/chat")
             self.assertEqual(json.loads(args[0].data)["model"], "llama3.2:3b")
             self.assertEqual(kwargs["timeout"], 35)
+            self.assertEqual(json.loads(args[0].data)["options"], {"num_predict": 256})
 
     def test_offline_and_control_safety(self):
         with patch("urllib.request.build_opener") as build:

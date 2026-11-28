@@ -106,7 +106,7 @@ extern "C" {
     fn browser_nest_request(op: &str, id: u32, name: &str, context: &str);
 }
 
-pub fn nest_request(op: &str, id: u32, name: &str, context: &str) {
+pub fn nest_request(op: &str, id: u32, name: &str, context: &[&str]) {
     super::nest::count(super::nest::Unit::Bridge);
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -117,9 +117,9 @@ pub fn nest_request(op: &str, id: u32, name: &str, context: &str) {
         send("\x1eNEST "); send(op); send(" ");
         send(calc::format(id as i64, &mut [0;20]));
         if !name.is_empty() { send(" "); send(name); }
-        if !context.is_empty() { send("\t"); send(context); }
+        if !context.is_empty() { send("\t"); for part in context { send(part); } }
         send("\n");
     }
     #[cfg(target_arch = "wasm32")]
-    browser_nest_request(op, id, name, context);
+    browser_nest_request(op, id, name, &context.concat());
 }

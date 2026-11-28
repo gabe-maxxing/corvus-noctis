@@ -112,7 +112,7 @@ impl Nest {
         self.hosts.len = 0;
         self.list_id = self.list_id.wrapping_add(1);
         self.awaiting_list = true;
-        nest_request("LIST", self.list_id, "", "");
+        nest_request("LIST", self.list_id, "", &[]);
     }
 
     pub fn receive(&mut self, frame: &str) {
@@ -160,7 +160,7 @@ impl Nest {
         false
     }
 
-    fn query(&mut self, op: &str, now: u64, context: &str) {
+    fn query(&mut self, op: &str, now: u64) {
         self.query_id = self.query_id.wrapping_add(1);
         // Allow a first-time browser model download before the loopback fallback.
         let timeout = if cfg!(target_arch = "wasm32") {
@@ -169,6 +169,10 @@ impl Nest {
             45_000
         };
         self.deadline = Some(now.saturating_add(timeout));
+        let [what, why, stop] = self.lines();
+        let source = if self.guess.is_some() { "(AI guess) " } else { "" };
+        let facts = [source, "WHAT: ", what, " WHY: ", why, " STOP: ", stop];
+        let context = if op == "MORE" { &facts[..] } else { &[] };
         nest_request(op, self.query_id, self.name(self.selected), context);
     }
 
@@ -177,7 +181,7 @@ impl Nest {
         self.page = Page::Detail;
         self.guess = None;
         if core::ptr::eq(self.info(index), &UNKNOWN) {
-            self.query("GUESS", now, "");
+            self.query("GUESS", now);
         }
     }
 
@@ -330,7 +334,7 @@ impl Nest {
             (Page::Detail, Action::Enter) => {
                 self.page = Page::More;
                 self.more = Text::EMPTY;
-                self.query("MORE", now, self.info(self.selected).what);
+                self.query("MORE", now);
             }
             (Page::More, Action::Back) => {
                 self.deadline = None;

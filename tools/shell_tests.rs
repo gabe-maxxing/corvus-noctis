@@ -136,7 +136,8 @@ fn shell_contract() {
     assert!(take().contains("\x1eNEST GUESS 1 unfamiliar worker\n"));
     input(&mut s,b"\x1eNEST_GUESS 1\nWHAT: A worker.\nWHY: CPU cycles.\nSTOP: Work may pause.\x1f");
     let guessed = take(); assert!(guessed.contains("(AI guess)") && guessed.contains("WHAT  A worker."));
-    input(&mut s,b"\r"); assert!(take().contains("NEST MORE 2 unfamiliar worker"));
+    input(&mut s,b"\r"); let followup = take();
+    assert!(followup.contains("NEST MORE 2 unfamiliar worker\t(AI guess) WHAT: A worker. WHY: CPU cycles. STOP: Work may pause."));
     input(&mut s,b"q\x1eNEST_MORE 2\nlate\x1f"); assert!(!take().contains("late"));
     input(&mut s,b"q\r"); take();
     let invalid = format!("\x1eNEST_GUESS 3\nWHAT: {}\nWHY: busy\nSTOP: pause\x1f", "word ".repeat(21));

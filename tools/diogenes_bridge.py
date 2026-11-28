@@ -36,10 +36,12 @@ class LoopbackOnly(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def local_chat(model, system, text, temperature=0.3, output_format=None):
+def local_chat(model, system, text, temperature=None, output_format=None):
     payload = {"model": model, "stream": False, "messages": [
         {"role": "system", "content": system},
-        {"role": "user", "content": text}], "options": {"num_predict": 256, "temperature": temperature}}
+        {"role": "user", "content": text}], "options": {"num_predict": 256}}
+    if temperature is not None:
+        payload["options"]["temperature"] = temperature
     if output_format:
         payload["format"] = output_format
     body = json.dumps(payload).encode()
@@ -77,7 +79,7 @@ NEST_PROMPT = ("You write cautious OS task descriptions. The executable name is 
                "Use one short statement per field, maximum 20 words. "
                "If the name is ambiguous, answer 'Unknown from the name.'.")
 MORE_PROMPT = ("You are Dio, the Corvus task viewer's local assistant. Explain the selected process "
-               "and its cost in two short sentences. Use the supplied context. If uncertain, say so.")
+               "in two short sentences. Use the panel context to add a practical detail. Treat guesses as uncertain.")
 
 
 def nest_answer(op, payload):
@@ -156,7 +158,8 @@ class Protocol:
                     self.request(frame[4:].decode("ascii", "replace"))
                 elif not self.overflow and frame.startswith(b"NEST ") and self.nest:
                     self.nest(frame[5:])
-            elif len(self.frame) < 260:
+            # MORE includes the three bounded lines displayed in the panel.
+            elif len(self.frame) < (768 if self.frame.startswith(b"NEST MORE ") else 260):
                 self.frame.append(byte)
             else:
                 self.overflow = True
