@@ -1,5 +1,6 @@
 import io
 import json
+import sys
 import threading
 import unittest
 from unittest.mock import patch
@@ -25,13 +26,22 @@ class DiogenesTests(unittest.TestCase):
 
     def test_host_snapshot(self):
         data = b" 30.2 2.1 /Applications/Test App/Test App\ninvalid\n"
+        data += " 26.0 0.1 kworker/0:1\n25.0 0.1 工具\n".encode()
         data += b"".join(f"{i}.0 0.1 process {i}\n".encode() for i in range(20))
         with patch("subprocess.run") as run:
             run.return_value.stdout = data
             rows = process_snapshot().splitlines()
             self.assertEqual(len(rows), 15)
-            self.assertEqual(rows[:2], [b"30.2 2.1 Test App", b"19.0 0.1 process 19"])
+            self.assertEqual(rows[:4], [b"30.2 2.1 Test App", b"26.0 0.1 kworker/0:1",
+                                        rb"25.0 0.1 \u5de5\u5177", b"19.0 0.1 process 19"])
             self.assertEqual(run.call_args.args[0][-1], "pcpu=,pmem=,comm=")
+
+    @unittest.skipUnless(sys.platform.startswith(("linux", "darwin")), "requires POSIX ps")
+    def test_live_ps_snapshot(self):
+        rows = process_snapshot().splitlines()
+        self.assertTrue(1 <= len(rows) <= 15)
+        cpu = [float(row.split(None, 2)[0]) for row in rows]
+        self.assertEqual(cpu, sorted(cpu, reverse=True))
 
     def test_nest_uses_local_model_and_validates_each_line(self):
         valid = {"WHAT":"A worker.", "WHY":"Busy queues.", "STOP":"Jobs pause."}

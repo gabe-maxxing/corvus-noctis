@@ -127,7 +127,15 @@ def process_snapshot():
             continue
         if not (math.isfinite(cpu) and 0 <= cpu <= 99999 and 0 <= mem <= 100):
             continue
-        name = safe_reply(os.path.basename(os.fsdecode(fields[2]))).strip()[:64]
+        # macOS comm can be an absolute executable path. Linux thread names
+        # may contain a meaningful slash, for example kworker/0:1.
+        command = os.fsdecode(fields[2])
+        if os.path.isabs(command):
+            command = os.path.basename(command)
+        # The bitmap font is ASCII. Keep non-Latin processes in the ranking
+        # with printable escapes, even when no transliteration exists.
+        encoded = command.encode("ascii", "backslashreplace")
+        name = bytes(b if 32 <= b <= 126 else 63 for b in encoded).strip()[:64]
         if name:
             rows.append((cpu, mem, name))
     rows.sort(key=lambda row: -row[0])

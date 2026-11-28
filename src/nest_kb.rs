@@ -116,7 +116,7 @@ pub static UNKNOWN: Info = entry!("unknown", Careful, "unknown, ask dio",
     "The effect is unknown. Check which app owns it first.");
 
 pub fn lookup(name: &str) -> Option<&'static Info> {
-    let name = name.rsplit('/').next().unwrap_or(name);
+    let name = if name.starts_with('/') { name.rsplit('/').next().unwrap_or(name) } else { name };
     let canonical = match name {
         "Google Chrome Helper" => "Chrome Helper",
         "com.apple.Virtualization.VirtualMachine" => "Virtual Machine Service",
