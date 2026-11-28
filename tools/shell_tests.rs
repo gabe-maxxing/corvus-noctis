@@ -125,9 +125,9 @@ fn shell_contract() {
     assert!(take().contains("3.5% / 1.0%"));
     for _ in 0..6 { input(&mut s,b"\x1b[B"); take(); }
     input(&mut s,b"\r"); let detail = take();
-    assert!(detail.contains("QEMULauncher\nWHAT  Runs a QEMU virtual machine for UTM."));
+    assert!(detail.contains("QEMULauncher\nWHAT  QEMU running a virtual machine. Probably Corvus OS, so: me."));
     assert!(!detail.contains("\x1eNEST"));
-    input(&mut s,b"q\x1b[B\r"); assert!(take().contains("isolated Chrome component"));
+    input(&mut s,b"q\x1b[B\r"); assert!(take().contains("One Chrome tab or extension."));
     input(&mut s,b"qq"); take();
 
     s.run_as_typed("nest"); take();
@@ -163,4 +163,14 @@ fn shell_contract() {
     let previous = s.nest.hit(525,550).unwrap();
     s.nest_action(previous); assert!(take().contains("> host-2"));
     input(&mut s,b"\r\x1bq"); assert!(take().ends_with("corvus> "));
+}
+
+#[test]
+fn longest_known_process_prefix() {
+    use shell::nest_kb::lookup;
+    assert_eq!(lookup("/usr/local/bin/GOOGLE chrome HELPER (gpu) 2").unwrap().name, "Google Chrome Helper (GPU)");
+    assert_eq!(lookup("mDs_Stores-extra").unwrap().name, "mds_stores");
+    assert_eq!(lookup("CoM.Apple.Virtualization.VirtualMachine").unwrap().name, "Virtual Machine Service");
+    assert_eq!(lookup("harrie-hotspot").unwrap().name, "harrie");
+    assert!(lookup("new-🪺").is_none());
 }

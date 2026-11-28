@@ -206,7 +206,7 @@ def main():
         assert b"> QEMULauncher" in host
         vm.stdin.write(b"\r"); vm.stdin.flush()
         panel = read_until(vm.stdout, b"Esc/q back\r\n")
-        assert b"WHAT  Runs a QEMU virtual machine for UTM." in panel and b"NEST GUESS" not in panel
+        assert b"WHAT  QEMU running a virtual machine. Probably Corvus OS, so: me." in panel and b"NEST GUESS" not in panel
         qmp.call("screendump", filename=str(PROOF / "8-nest-qemu.ppm"))
         print("PASS: launching Nest by tablet, arrowing to the QEMULauncher sample and opening its instant panel")
         for name in ["0-splash", "1-boot", "4-buttons-status", "8-nest-qemu"]: record(PROOF / (name + ".ppm"))
