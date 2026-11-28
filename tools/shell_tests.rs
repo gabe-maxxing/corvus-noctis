@@ -133,7 +133,7 @@ fn shell_contract() {
     s.run_as_typed("nest"); take();
     input(&mut s,b"\x1eNEST_LIST 3\n8.0 0.3 unfamiliar worker\x1f"); take();
     s.nest_action(shell::nest::Action::Open(6));
-    assert!(take().contains("\x1eNEST GUESS 1 unfamiliar worker\n"));
+    assert!(take().contains("\x1eNEST GUESS 1 unfamiliar worker\tCPU 8.0%, memory 0.3%\n"));
     input(&mut s,b"\x1eNEST_GUESS 1\nWHAT: A worker.\nWHY: CPU cycles.\nSTOP: Work may pause.\x1f");
     let guessed = take(); assert!(guessed.contains("(AI guess)") && guessed.contains("WHAT  A worker."));
     input(&mut s,b"\r"); let followup = take();

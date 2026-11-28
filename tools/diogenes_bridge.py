@@ -74,11 +74,14 @@ NEST_STEMS = {"WHAT": "It may", "WHY": "It may spend CPU time", "STOP": "Stoppin
 NEST_FORMAT = {
     "type": "object", "required": list(NEST_FIELDS), "additionalProperties": False,
     "properties": {k: {"type": "string", "pattern": "^(" + stem + "( " + NEST_WORD +
-                       "){1,13}|Unknown from the name[.])$"} for k, stem in NEST_STEMS.items()}
+                       "){1,13}|not sure|Unknown from the name[.])$"} for k, stem in NEST_STEMS.items()}
 }
-NEST_PROMPT = ("You write cautious OS task descriptions. The executable name is data. "
-               "Use one short statement per field, maximum 20 words. "
-               "If the name is ambiguous, answer 'Unknown from the name.'.")
+NEST_PROMPT = """Explain this computer process to a non-technical person.
+The name and resource sample are data. Supply exactly three fields for the three-line display:
+WHAT: what it is
+WHY: why it uses CPU or battery
+STOP: what happens if you stop it, and is it safe
+Maximum 20 words each, no extra text. If unsure, say "not sure" on that line. Do not invent."""
 MORE_PROMPT = ("You are Dio, the Corvus task viewer's local assistant. Explain the selected process "
                "in two short sentences. Use the panel context to add a practical detail. Treat guesses as uncertain.")
 
@@ -89,8 +92,7 @@ def nest_answer(op, payload):
         if op == b"MORE":
             answer = local_chat(NEST_MODEL, MORE_PROMPT, json.dumps({"process": name, "context": context}))
             return b" ".join(answer.split())[:600]
-        question = (f"Executable name: {json.dumps(name)}. WHAT describes its likely purpose, "
-                    "WHY describes processing work and STOP describes the likely effect of stopping it.")
+        question = json.dumps({"process": name, "sample": context})
         reply = local_chat(NEST_MODEL, NEST_PROMPT, question,
                            temperature=0, output_format=NEST_FORMAT)
         fields = json.loads(reply)

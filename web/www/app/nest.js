@@ -9,17 +9,16 @@ var stems = { WHAT: "It may", WHY: "It may spend CPU time", STOP: "Stopping it c
 var schema = { type: "object", properties: {}, required: fields, additionalProperties: false };
 fields.forEach(function (key) {
   schema.properties[key] = { type: "string", pattern: "^(" + stems[key] + "( " + word +
-    "){1,13}|Unknown from the name[.])$" };
+    "){1,13}|not sure|Unknown from the name[.])$" };
 });
 
 function messages(op, name, context) {
   var question = op === "GUESS" ?
-    "Describe a computer process from its name. WHAT is its likely purpose? WHY might it use CPU or battery? " +
-    "STOP describes what could happen if it exits. Use one short sentence per field, at most 20 words. Say when uncertain." :
+    "Explain this computer process to a non-technical person. WHAT: what it is. WHY: why it uses CPU or battery. " +
+    "STOP: what happens if you stop it, and is it safe. Exactly three fields, at most 20 words each. " +
+    "If unsure, say 'not sure' on that line. Do not invent." :
     "You are Dio, the task viewer's local assistant. Explain this process and its cost in two short sentences. Use the supplied context.";
-  var subject = op === "GUESS" ? "Process name: " + JSON.stringify(name) +
-    ". WHAT describes its purpose, WHY describes processing work, STOP describes the likely effect of termination." :
-    JSON.stringify({ process: name, context: context });
+  var subject = JSON.stringify({ process: name, context: context });
   return [{ role: "system", content: question }, { role: "user", content: subject }];
 }
 

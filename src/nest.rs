@@ -318,6 +318,12 @@ impl Nest {
             45_000
         };
         self.deadline = Some(now.saturating_add(timeout));
+        if op == "GUESS" {
+            let host = self.hosts.get(self.order[self.selected] - LOCAL.len());
+            let sample = ["CPU ", host.cpu.get(), "%, memory ", host.mem.get(), "%"];
+            nest_request(op, self.query_id, host.name.get(), &sample);
+            return;
+        }
         let [what, why, stop] = self.lines();
         let source = if self.guess.is_some() {
             "(AI guess) "
@@ -325,8 +331,7 @@ impl Nest {
             ""
         };
         let facts = [source, "WHAT: ", what, " WHY: ", why, " STOP: ", stop];
-        let context = if op == "MORE" { &facts[..] } else { &[] };
-        nest_request(op, self.query_id, self.name(self.selected), context);
+        nest_request(op, self.query_id, self.name(self.selected), &facts);
     }
 
     fn detail(&mut self, index: usize, now: u64) {

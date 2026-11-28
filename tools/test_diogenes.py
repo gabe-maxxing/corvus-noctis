@@ -47,9 +47,10 @@ class DiogenesTests(unittest.TestCase):
         valid = {"WHAT":"A worker.", "WHY":"Busy queues.", "STOP":"Jobs pause."}
         with patch("diogenes_bridge.NEST_MODEL", "test:local"), patch("diogenes_bridge.local_chat") as chat:
             chat.return_value = json.dumps(valid).encode()
-            self.assertEqual(nest_answer(b"GUESS", "new helper"),
+            self.assertEqual(nest_answer(b"GUESS", "new helper\tCPU 2.9%, memory 1.0%"),
                              b"WHAT: A worker.\nWHY: Busy queues.\nSTOP: Jobs pause.")
             self.assertEqual(chat.call_args.args[0], "test:local")
+            self.assertEqual(json.loads(chat.call_args.args[2])["sample"], "CPU 2.9%, memory 1.0%")
             for invalid in [b"junk", b"{}", json.dumps(dict(valid, WHAT="word "*21)).encode()]:
                 chat.return_value = invalid
                 self.assertEqual(nest_answer(b"GUESS", "new helper"), b"")
