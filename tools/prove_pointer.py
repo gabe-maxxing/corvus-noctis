@@ -80,9 +80,12 @@ def command_output(transcript):
 
 
 def main():
-    subprocess.run(["cargo", "build", "--release"], cwd=ROOT, check=True)
+    build = subprocess.check_output(["cargo", "build", "--release", "--message-format=json-render-diagnostics"], cwd=ROOT, text=True)
+    artifacts = (json.loads(line) for line in build.splitlines())
+    out = next(event["out_dir"] for event in artifacts if event.get("reason") == "build-script-executed"
+               and (Path(event["out_dir"]) / "donate-qr.txt").is_file())
     PROOF.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["rustc", "--edition", "2021", "--test", "tools/shell_tests.rs", "-D", "warnings", "-o", "target/shell-tests"], cwd=ROOT, check=True)
+    subprocess.run(["rustc", "--edition", "2021", "--test", "tools/shell_tests.rs", "-D", "warnings", "-o", "target/shell-tests"], cwd=ROOT, env={**os.environ, "OUT_DIR": out}, check=True)
     subprocess.run([str(ROOT / "target/shell-tests")], check=True)
     subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_diogenes.py"], cwd=ROOT, check=True)
     qmp_path = os.path.join(tempfile.mkdtemp(), "qmp.sock")
@@ -164,6 +167,19 @@ def main():
         pixels = (PROOF / "4-buttons-status.ppm").read_bytes().split(b"\n",3)[3]
         status = b"".join(pixels[(y*WIDTH+650)*3:(y*WIDTH+780)*3] for y in range(574,600))
         assert bytes.fromhex("8bd19c") in status, "ready status must be painted green"
+        for name in ("supporters", "donate"):
+            vm.stdin.write(name.encode() + b"\r")
+            vm.stdin.flush()
+            output = read_until(vm.stdout, PROMPT).replace(b"\r", b"")
+            if name == "supporters":
+                for tier in (b"Crow", b"Nest", b"Lantern", b"Murder"):
+                    assert b"(o)> " + tier in output
+            else:
+                _, matrix = output.split(b"https://corvus.gent/support\n")
+                rows = matrix.removesuffix(PROMPT).splitlines()
+                assert len(rows) >= 29 and all(len(row) == len(rows) * 2 for row in rows)
+            qmp.call("screendump", filename=str(PROOF / (name + ".ppm")))
+            print("PASS: QEMU shell", name)
         print("PASS: all four physical controls, conversation escape and ready status pixels")
         for name in ["0-splash", "1-boot", "4-buttons-status"]: record(PROOF / (name + ".ppm"))
     finally:

@@ -29,6 +29,16 @@ fn shell_contract() {
     assert!(take().contains("install Ollama")); assert!(!s.dio_online);
     s.run_as_typed("calc 6*7"); assert!(take().contains("42\n"));
     s.run_as_typed("help"); assert!(take().contains("help  about"));
+    s.run_as_typed("help"); let help = take();
+    assert!(help.contains("supporters") && help.contains("donate"));
+    s.run_as_typed("supporters"); let credits = take();
+    for tier in ["Crow", "Nest", "Lantern", "Murder"] { assert!(credits.contains(&format!("(o)> {tier}\n"))); }
+    assert!(!credits.contains("Your name here"));
+    s.run_as_typed("donate"); let gift = take();
+    let (_, qr) = gift.split_once("https://corvus.gent/support\n").unwrap();
+    let rows: Vec<_> = qr.lines().take_while(|s| !s.contains("corvus>")).collect();
+    assert!(rows.len() >= 29 && rows.iter().all(|s| s.len() == 2 * rows.len()));
+    assert!(rows[0].trim().is_empty() && rows[4].contains("##############"));
     s.run_as_typed("hlep"); let out = take();
     assert!(out.contains("Did you mean `help`?")); assert!(!out.contains("Not technical?"));
     s.run_as_typed("wut"); assert!(take().contains("Not technical? Type `dio`"));

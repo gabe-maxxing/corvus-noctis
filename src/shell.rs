@@ -8,7 +8,7 @@ pub mod platform;
 #[path = "crowc.rs"]
 mod crowc;
 
-const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
+const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "supporters", "donate", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
 const HISTORY: usize = 16;
 
 /// One row of Levenshtein state; bounded by the command vocabulary.
@@ -41,7 +41,13 @@ fn command(line: &str) -> bool {
     let line = line.trim();
     match line {
         "" => {}
-        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
+        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\nsupporters  donate\n"),
+        "supporters" => print(include_str!(concat!(env!("OUT_DIR"), "/supporters.txt"))),
+        "donate" => {
+            print(include_str!(concat!(env!("OUT_DIR"), "/donate-url.txt")));
+            print("\n");
+            platform::donation_qr(include_str!(concat!(env!("OUT_DIR"), "/donate-qr.txt")));
+        }
         "about" => print("Corvus OS 0.2 | Rust bare metal | QEMU virt | ramfb + virtio-tablet\n"),
         "crow" => banner(),
         "clear" => print("\x1b[2J\x1b[H"),
