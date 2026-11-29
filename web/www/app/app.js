@@ -53,6 +53,8 @@ export function webCommand(name, fn) { webCommands[name] = fn; }
 // Same vocabulary as COMMANDS in src/shell.rs, plus the web-only `tour`.
 export var KNOWN = ["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "tour"];
 
+KNOWN.push("supporters", "donate");
+
 /// Closest known command (Levenshtein), like the kernel's "Did you mean".
 export function closest(word) {
   var best = KNOWN[0], distance = Infinity;

@@ -28,6 +28,23 @@ extern "C" {
 
 }
 
+pub fn donation_qr(ascii: &str) {
+    #[cfg(target_os = "none")]
+    crate::uart::print(ascii);
+    #[cfg(not(any(target_os = "none", target_arch = "wasm32")))]
+    print(ascii);
+    // Keep the serial-sized QR visible in the upper right of the terminal, below the launcher controls.
+    #[cfg(any(target_os = "none", target_arch = "wasm32"))]
+    if let Some(console) = crate::screen() {
+        for (y, row) in ascii.lines().enumerate() {
+            for (x, module) in row.as_bytes().chunks_exact(2).enumerate() {
+                let color = if module[0] == b'#' { 0 } else { 15 };
+                console.draw_rect(628 + x * 4, 168 + y * 4, 4, 4, color);
+            }
+        }
+    }
+}
+
 pub fn clock(fallback: u64) -> u64 {
     #[cfg(target_arch = "wasm32")]
     { let _ = fallback; browser_now().max(0.0) as u64 }

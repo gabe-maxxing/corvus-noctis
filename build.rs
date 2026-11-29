@@ -5,7 +5,12 @@ use std::{env, fs, path::Path};
 
 const MAX_BYTES: u64 = 512 * 1024;
 
+#[path = "tools/support_build.rs"]
+mod support_build;
+
 fn main() {
+    println!("cargo:rerun-if-changed=tools/support_build.rs");
+    support_build::generate(Path::new("SUPPORTERS.md"));
     println!("cargo:rerun-if-changed=linker.ld");
     println!("cargo:rerun-if-changed=assets/corvus.cvf");
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("corvus.cvf");

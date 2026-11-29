@@ -1,3 +1,7 @@
+**[▶ Run in your browser](https://gabe-maxxing.github.io/corvus-noctis/app/)**
+
+[![Corvus OS running in QEMU](web/www/guide/console.png)](https://gabe-maxxing.github.io/corvus-noctis/app/)
+
 <a href="https://gabe-maxxing.github.io/corvus-noctis/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gabe-maxxing/gabe-maxxing/main/assets/corvus-flight-dark.gif">
@@ -10,12 +14,13 @@
 
 <p><b>An operating system you can talk to.</b> Written from scratch in Rust in the spirit of TempleOS: immediate, playful, and live all the way down. Boot it, tap it, type to it.</p>
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-Corvus-5b3f8c?style=flat-square)](https://corvus.gent/support)
 [![CI](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml/badge.svg)](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml)
 [![Pages](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/pages.yml/badge.svg)](https://gabe-maxxing.github.io/corvus-noctis/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5b3f8c)](LICENSE)
 [![Rust no_std](https://img.shields.io/badge/rust-no__std%20ARM64-ffd166)](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)
 
-**[▶ Try it in your browser](https://gabe-maxxing.github.io/corvus-noctis/)** · [Download](https://github.com/gabe-maxxing/corvus-noctis/releases/tag/nightly) · [Corvus](https://corvus.gent) · [#jointhearmy](https://x.com/gabe_maxxing)
+[Download](https://github.com/gabe-maxxing/corvus-noctis/releases/tag/nightly) · [Corvus](https://corvus.gent) · [#jointhearmy](https://x.com/gabe_maxxing)
 
 | You have | You get |
 | :--- | :--- |
@@ -139,4 +144,4 @@ code, record its pinned revision and license and include required notices.
 
 MIT, see LICENSE. Personal Corvus artwork in `assets/` is not part of the repo.
 
-> [`sudo support corvus  // goal: €1,000`](https://corvus.gent/support)
+At the `corvus>` prompt (type `exit` to leave Diogenes on the web), run `supporters` for the [tier credits](SUPPORTERS.md) or `donate` for the [support page](https://corvus.gent/support) and its QR code.

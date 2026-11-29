@@ -14,6 +14,8 @@ All dependencies are exact-pinned in `Cargo.toml` (`=x.y.z`) and locked in
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | https://github.com/rust-num/num-traits | transitive |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | https://github.com/cuviper/autocfg | build-time only |
 
+Build scripts only: qrcodegen =1.8.0 (MIT, [Nayuki’s QR Code generator](https://github.com/nayuki/QR-Code-generator)) generates the donation QR for both targets. No encoder is linked into the kernel or web shell.
+
 Web edition (`web/`, not linked into the kernel): wasm-bindgen =0.2.130
 (MIT OR Apache-2.0, https://github.com/wasm-bindgen/wasm-bindgen) and its
 transitive crates, all MIT OR Apache-2.0. `web/www/apple-touch-icon.png` is an

@@ -12,6 +12,9 @@ embedded-graphics = { version = "=0.8.2", default-features = false }
 [profile.dev]
 panic = "abort"
 
+[build-dependencies]
+qrcodegen = "=1.8.0"
+
 [profile.release]
 panic = "abort"
 lto = true
