@@ -29,7 +29,7 @@ async function main() {
       const sampled = await page.locator('canvas').evaluate((canvas,n) => {
         const ctx = canvas.getContext('2d');
         return Array.from({length:n},(_,y) => Array.from({length:n},(_,x) =>
-          ctx.getImageData(408 + x*4 + 2,4 + y*4 + 2,1,1).data[0] < 120 ? '##' : '  ').join(''));
+          ctx.getImageData(628 + x*4 + 2,168 + y*4 + 2,1,1).data[0] < 120 ? '##' : '  ').join(''));
       }, sampleWidth);
       assert.equal(sampled.join('\n')+'\n',matrix);
       console.log(name, 'donate canvas matches every module of the serial QR');

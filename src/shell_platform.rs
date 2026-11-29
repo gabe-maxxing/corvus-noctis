@@ -33,13 +33,13 @@ pub fn donation_qr(ascii: &str) {
     crate::uart::print(ascii);
     #[cfg(not(any(target_os = "none", target_arch = "wasm32")))]
     print(ascii);
-    // In the graphical console the full-size serial QR would scroll off the screen.
+    // Keep the serial-sized QR visible in the upper right of the terminal, below the launcher controls.
     #[cfg(any(target_os = "none", target_arch = "wasm32"))]
     if let Some(console) = crate::screen() {
         for (y, row) in ascii.lines().enumerate() {
             for (x, module) in row.as_bytes().chunks_exact(2).enumerate() {
                 let color = if module[0] == b'#' { 0 } else { 15 };
-                console.draw_rect(408 + x * 4, 4 + y * 4, 4, 4, color);
+                console.draw_rect(628 + x * 4, 168 + y * 4, 4, 4, color);
             }
         }
     }
