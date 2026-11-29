@@ -35,19 +35,13 @@ pub fn clock(fallback: u64) -> u64 {
     { fallback }
 }
 
-// A primitive-only host import preserves MVP wasm; Rust Closure/JsValue
-// callbacks introduce reference-type tables that old Safari cannot execute.
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen(inline_js = "import { corvus_timer_tick } from '../../corvus_web.js'; export function corvus_wake(ms) { setTimeout(corvus_timer_tick, ms); }")]
-extern "C" { fn corvus_wake(ms: f64); }
-
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn corvus_timer_tick() { crate::shell().tick(clock(0)); }
 
 pub fn wake_after(ms: u64) {
     #[cfg(target_arch = "wasm32")]
-    corvus_wake(ms as f64);
+    crate::corvus_wake(ms as f64);
     #[cfg(not(target_arch = "wasm32"))]
     { let _ = ms; }
 }
