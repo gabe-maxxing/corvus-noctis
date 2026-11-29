@@ -8,14 +8,20 @@ pub mod platform;
 #[path = "crowc.rs"]
 mod crowc;
 
-const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "supporters", "donate", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
+const COMMANDS: &[&str] = &["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "time", "uptime", "mem", "color", "banner", "repeat", "sleep", "logo", "lantern", "Draw", "Print", "Vars", "Reset", "Ticks", "let", "if", "while"];
 const HISTORY: usize = 16;
+
+const SUPPORT_COMMANDS: &str = "supporters  donate";
+
+fn command_names() -> impl Iterator<Item = &'static str> {
+    COMMANDS.iter().copied().chain(SUPPORT_COMMANDS.split_ascii_whitespace())
+}
 
 /// One row of Levenshtein state; bounded by the command vocabulary.
 fn closest(word: &str) -> &'static str {
     let mut best = COMMANDS[0];
     let mut distance = usize::MAX;
-    for &candidate in COMMANDS {
+    for candidate in command_names() {
         let mut row = [0usize; 32];
         for (i, cell) in row.iter_mut().enumerate() { *cell = i; }
         for (i, a) in word.bytes().enumerate() {
@@ -41,15 +47,15 @@ fn command(line: &str) -> bool {
     let line = line.trim();
     match line {
         "" => {}
-        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\nsupporters  donate\n"),
+        "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
+        "about" => print("Corvus OS 0.2 | Rust bare metal | QEMU virt | ramfb + virtio-tablet\n"),
+        "crow" => banner(),
         "supporters" => print(include_str!(concat!(env!("OUT_DIR"), "/supporters.txt"))),
         "donate" => {
             print(include_str!(concat!(env!("OUT_DIR"), "/donate-url.txt")));
             print("\n");
             platform::donation_qr(include_str!(concat!(env!("OUT_DIR"), "/donate-qr.txt")));
         }
-        "about" => print("Corvus OS 0.2 | Rust bare metal | QEMU virt | ramfb + virtio-tablet\n"),
-        "crow" => banner(),
         "clear" => print("\x1b[2J\x1b[H"),
         _ => {
             if let Some(message) = line.strip_prefix("echo ") {
@@ -61,6 +67,10 @@ fn command(line: &str) -> bool {
                 return false;
             }
         }
+    }
+    if line == "help" {
+        print(SUPPORT_COMMANDS);
+        print("\n");
     }
     true
 }
@@ -196,14 +206,14 @@ impl Shell {
         if self.llm_mode || self.source_len > 0 || self.line[..self.length].contains(&b' ') { return; }
         let prefix = core::str::from_utf8(&self.line[..self.length]).unwrap_or("");
         let mut found = ""; let mut count = 0;
-        for &candidate in COMMANDS {
+        for candidate in command_names() {
             if candidate.starts_with(prefix) { found = candidate; count += 1; }
         }
         if count == 1 {
             self.replace_line(found.as_bytes()); self.feed(b' ');
         } else if count > 1 {
             print("\n");
-            for &candidate in COMMANDS { if candidate.starts_with(prefix) { print(candidate); print("  "); } }
+            for candidate in command_names() { if candidate.starts_with(prefix) { print(candidate); print("  "); } }
             print("\n"); self.prompt(); print(prefix);
         }
     }
