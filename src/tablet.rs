@@ -5,6 +5,7 @@
 //! The tablet reports absolute coordinates in 0..=32767 on both axes, which
 //! maps to touch semantics later. No interrupts: the main loop polls.
 
+use aarch64_cpu::asm::barrier::{dsb, SY};
 use core::ptr::{addr_of, addr_of_mut};
 
 const MMIO_BASE: usize = 0x0a00_0000;
@@ -125,7 +126,7 @@ fn write(base: usize, offset: usize, value: u32) {
 }
 
 fn barrier() {
-    unsafe { core::arch::asm!("dsb sy") }
+    dsb(SY)
 }
 
 impl Tablet {

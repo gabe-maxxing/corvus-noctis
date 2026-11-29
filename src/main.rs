@@ -9,7 +9,9 @@ mod shell;
 mod tablet;
 mod uart;
 
-use core::arch::{asm, global_asm};
+use aarch64_cpu::asm::wfe;
+use aarch64_cpu::registers::{Readable, CNTFRQ_EL0, CNTPCT_EL0};
+use core::arch::global_asm;
 use core::cell::UnsafeCell;
 use core::panic::PanicInfo;
 
@@ -18,22 +20,7 @@ use frames::Frames;
 use shell::{banner, Shell};
 use tablet::{Tablet, ABS_MAX, ABS_X, ABS_Y, BTN_LEFT, BTN_TOUCH, EV_ABS, EV_KEY};
 
-global_asm!(
-    ".section .text.boot,\"ax\"",
-    ".global _start",
-    "_start:",
-    "ldr x0, =__stack_top",
-    "mov sp, x0",
-    "ldr x0, =__bss_start",
-    "ldr x1, =__bss_end",
-    "1:",
-    "cmp x0, x1",
-    "b.hs 2f",
-    "str xzr, [x0], #8",
-    "b 1b",
-    "2:",
-    "bl kernel_main",
-);
+global_asm!(include_str!("boot.S"));
 
 /// Single-core, interrupt-free kernel: plain global state is sound here.
 struct Global<T>(UnsafeCell<T>);
@@ -59,12 +46,7 @@ pub(crate) fn print(text: &str) {
 }
 
 fn ticks() -> (u64, u64) {
-    let (count, frequency): (u64, u64);
-    unsafe {
-        asm!("mrs {}, cntpct_el0", out(reg) count, options(nomem, nostack));
-        asm!("mrs {}, cntfrq_el0", out(reg) frequency, options(nomem, nostack));
-    }
-    (count, frequency)
+    (CNTPCT_EL0.get(), CNTFRQ_EL0.get())
 }
 
 #[no_mangle]
@@ -160,6 +142,6 @@ extern "C" fn kernel_main() -> ! {
 fn panic(_: &PanicInfo) -> ! {
     uart::print("\nKernel panic.\n");
     loop {
-        unsafe { asm!("wfe", options(nomem, nostack)) };
+        wfe();
     }
 }

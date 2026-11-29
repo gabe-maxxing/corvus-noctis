@@ -5,6 +5,8 @@ All dependencies are exact-pinned in `Cargo.toml` (`=x.y.z`) and locked in
 
 | Crate | Version | License | Origin | Why |
 |---|---|---|---|---|
+| aarch64-cpu | =11.2.0 | MIT OR Apache-2.0 | https://github.com/rust-embedded/aarch64-cpu | AArch64 timer registers, device barriers and wait-for-event |
+| tock-registers | 0.10.1 | MIT OR Apache-2.0 | https://github.com/tock/tock-registers | register access traits used by aarch64-cpu |
 | embedded-graphics | =0.8.2 | MIT OR Apache-2.0 | https://github.com/embedded-graphics/embedded-graphics (crates.io) | `DrawTarget` trait, text layout, `FONT_10X20` |
 | embedded-graphics-core | 0.4.1 | MIT OR Apache-2.0 | same repo | pulled in by embedded-graphics |
 | az | 1.2.1 | MIT OR Apache-2.0 | https://gitlab.com/tspiteri/az | transitive |

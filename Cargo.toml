@@ -5,6 +5,7 @@ license = "MIT"
 edition = "2021"
 
 [dependencies]
+aarch64-cpu = { version = "=11.2.0", default-features = false }
 # Text rendering (FONT_10X20) and drawing traits. MIT OR Apache-2.0.
 # Origin and license notes: THIRD_PARTY.md
 embedded-graphics = { version = "=0.8.2", default-features = false }
