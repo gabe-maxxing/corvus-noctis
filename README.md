@@ -10,6 +10,8 @@
 
 <p><b>An operating system you can talk to.</b> Written from scratch in Rust in the spirit of TempleOS: immediate, playful, and live all the way down. Boot it, tap it, type to it.</p>
 
+[`> sudo support corvus  // goal: €1,000`](https://revolut.me/gabe6maxxing)
+
 [![CI](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml/badge.svg)](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/ci.yml)
 [![Pages](https://github.com/gabe-maxxing/corvus-noctis/actions/workflows/pages.yml/badge.svg)](https://gabe-maxxing.github.io/corvus-noctis/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5b3f8c)](LICENSE)
@@ -138,5 +140,3 @@ code, record its pinned revision and license and include required notices.
 ## License
 
 MIT, see LICENSE. Personal Corvus artwork in `assets/` is not part of the repo.
-
-> [`sudo support corvus  // goal: €1,000`](https://corvus.gent/support)
