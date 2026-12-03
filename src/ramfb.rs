@@ -7,6 +7,7 @@
 //! The MMU is off, so virtual == physical and the static buffer's address
 //! can be handed to QEMU as is.
 
+use aarch64_cpu::asm::barrier::{dsb, SY};
 use core::ptr::{addr_of, addr_of_mut};
 use embedded_graphics::pixelcolor::{Rgb888, RgbColor};
 use embedded_graphics::prelude::*;
@@ -79,7 +80,7 @@ fn dma_write(key: u16, data: *const u8, length: usize) -> bool {
         addr_of_mut!((*access).control).write_volatile(((key as u32) << 16 | DMA_SELECT | DMA_WRITE).to_be());
         addr_of_mut!((*access).length).write_volatile((length as u32).to_be());
         addr_of_mut!((*access).address).write_volatile((data as u64).to_be());
-        core::arch::asm!("dsb sy");
+        dsb(SY);
         FW_CFG_DMA.write_volatile((access as u64).to_be());
         loop {
             let control = u32::from_be(addr_of!((*access).control).read_volatile());

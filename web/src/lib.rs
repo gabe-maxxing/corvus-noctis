@@ -22,6 +22,11 @@ use frames::Frames;
 use shell::{banner, Shell};
 use wasm_bindgen::prelude::*;
 
+// A primitive-only host import preserves MVP wasm; Rust Closure/JsValue
+// callbacks introduce reference-type tables that old Safari cannot execute.
+#[wasm_bindgen(inline_js = "import { corvus_timer_tick } from '../../corvus_web.js'; export function corvus_wake(ms) { setTimeout(corvus_timer_tick, ms); }")]
+extern "C" { fn corvus_wake(ms: f64); }
+
 /// wasm32-unknown-unknown is single-threaded: plain global state is sound.
 struct Global<T>(UnsafeCell<T>);
 unsafe impl<T> Sync for Global<T> {}
