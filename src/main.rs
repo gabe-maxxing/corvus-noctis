@@ -103,6 +103,7 @@ extern "C" fn kernel_main() -> ! {
 
     let shell = unsafe { &mut *SHELL.0.get() };
     let (mut x, mut y) = (0u32, 0u32);
+    let mut pointer_down = false;
     let mut pressed: Option<&str> = None;
     let mut frame = 0usize;
     let mut next_frame = 0u64;
@@ -119,16 +120,21 @@ extern "C" fn kernel_main() -> ! {
                 (EV_ABS, ABS_X) => x = event.value.min(ABS_MAX) * ramfb::WIDTH as u32 / (ABS_MAX + 1),
                 (EV_ABS, ABS_Y) => y = event.value.min(ABS_MAX) * ramfb::HEIGHT as u32 / (ABS_MAX + 1),
                 (EV_KEY, BTN_LEFT | BTN_TOUCH) => {
-                    if event.value == 1 && pressed.is_none() {
-                        if let Some(command) = Console::hit_button(x as usize, y as usize) {
+                    if event.value == 1 && !pointer_down {
+                        pointer_down = true;
+                        if shell.nest.page != shell::nest::Page::Closed {
+                            let action = shell.nest.hit(x as usize, y as usize).unwrap_or(shell::nest::Action::Character(0));
+                            shell.nest_action(action);
+                        } else if let Some(command) = Console::hit_button(x as usize, y as usize) {
                             pressed = Some(command);
                             if let Some(console) = screen() { console.draw_button(command,true); }
                             uart::print("\n[pointer] ");
-                            uart::print(match command { "help" => "HELP", "dio" => "DIO", "crow" => "CROW", _ => "CLEAR" });
+                            for byte in command.bytes() { uart::send(byte.to_ascii_uppercase()); }
                             uart::print(" pressed at "); uart::print_u32(x); uart::print(","); uart::print_u32(y);
                             uart::print("\ncorvus> "); shell.action(command);
                         }
                     } else if event.value == 0 {
+                        pointer_down = false;
                         if let Some(command) = pressed.take() {
                             if let Some(console) = screen() { console.draw_button(command,false); }
                         }
@@ -138,6 +144,7 @@ extern "C" fn kernel_main() -> ! {
             }
         }
 
+        if shell.nest.page != shell::nest::Page::Closed { continue; }
         if let Some(console) = screen() { console.update_chrome(now / (frequency / 1000).max(1), shell.dio_online); }
         if let (Some(frames), Some(console)) = (&logo, screen()) {
             if console.logo_requested {

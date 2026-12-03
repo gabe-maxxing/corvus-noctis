@@ -1,7 +1,7 @@
 # Third-party code
 
 All dependencies are exact-pinned in `Cargo.toml` (`=x.y.z`) and locked in
-`Cargo.lock`. Nothing is vendored or copied into `src/`.
+`Cargo.lock`. No dependency is vendored into `src/`.
 
 | Crate | Version | License | Origin | Why |
 |---|---|---|---|---|
@@ -37,3 +37,7 @@ OASIS VIRTIO 1.x (virtio-mmio transport, virtio-input), Arm PL011 TRM.
 
 Artwork: `assets/corvus.gif` and `assets/corvus.cvf` are Gabriel's Corvus
 artwork, kept local and gitignored.
+
+Nest kit: Gabriel supplied the process descriptions, lookup draft, bridge draft,
+egg specifications, banner, taglines and icon in `nest-kit.zip` for integration
+into Corvus. The archive includes no separate license notice.

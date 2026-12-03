@@ -165,7 +165,60 @@ def main():
         status = b"".join(pixels[(y*WIDTH+650)*3:(y*WIDTH+780)*3] for y in range(574,600))
         assert bytes.fromhex("8bd19c") in status, "ready status must be painted green"
         print("PASS: all four physical controls, conversation escape and ready status pixels")
-        for name in ["0-splash", "1-boot", "4-buttons-status"]: record(PROOF / (name + ".ppm"))
+        vm.stdin.write(b"nest\r"); vm.stdin.flush()
+        guest = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"> shell" in guest and b"dio bridge" in guest
+        vm.stdin.write(b"\x1b[B\r"); vm.stdin.flush()
+        detail = read_until(vm.stdout, b"Esc/q back\r\n")
+        if b"WHAT  " not in detail: detail += read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"ramfb\r\nWHAT" in detail and b"WHY" in detail and b"STOP" in detail
+        def nest_tap(x, y):
+            qmp.call("input-send-event", events=[
+                {"type":"abs", "data":{"axis":"x", "value":x * 0x8000 // WIDTH}},
+                {"type":"abs", "data":{"axis":"y", "value":y * 0x8000 // HEIGHT}},
+                {"type":"btn", "data":{"down":True, "button":"left"}}])
+            qmp.call("input-send-event", events=[{"type":"btn", "data":{"down":False, "button":"left"}}])
+        qmp.call("screendump", filename=str(PROOF / "6-nest-keys.ppm"))
+        nest_tap(70, 550)
+        read_until(vm.stdout, b"Esc/q back\r\n")
+        qmp.call("screendump", filename=str(PROOF / "5-nest-list.ppm"))
+        nest_tap(120, 175)
+        clicked = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"ramfb\r\nWHAT" in clicked
+        qmp.call("screendump", filename=str(PROOF / "7-nest-tap.ppm"))
+        assert (PROOF/"6-nest-keys.ppm").read_bytes() == (PROOF/"7-nest-tap.ppm").read_bytes()
+        assert (PROOF/"5-nest-list.ppm").read_bytes() != (PROOF/"7-nest-tap.ppm").read_bytes()
+        print("PASS: Nest keyboard and virtio tablet paint identical detail panels")
+        vm.stdin.write(b"qq"); vm.stdin.flush()
+        read_until(vm.stdout, PROMPT)
+        print("PASS: Nest keyboard navigation, subsystem ticks and serial shell return")
+        # The CI host may run Linux without UTM. Exercise the host wire format
+        # with a sample; prove_nest.py separately checks an actual live ps row.
+        nest_tap(675, 78)
+        launched = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"[pointer] NEST pressed" in launched and b"\x1eNEST LIST 2\n" in launched
+        vm.stdin.write(b"\x1eNEST_LIST 2\n95.0 1.2 QEMULauncher\x1f"); vm.stdin.flush()
+        host = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"QEMULauncher  95.0% / 1.2%" in host
+        for _ in range(6):
+            vm.stdin.write(b"\x1b[B"); vm.stdin.flush()
+            host = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"> QEMULauncher" in host
+        vm.stdin.write(b"\r"); vm.stdin.flush()
+        panel = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert b"WHAT  QEMU running a virtual machine. Probably Corvus OS, so: me." in panel and b"NEST GUESS" not in panel
+        qmp.call("screendump", filename=str(PROOF / "8-nest-qemu.ppm"))
+        print("PASS: launching Nest by tablet, arrowing to the QEMULauncher sample and opening its instant panel")
+        assert b"That's me. You're looking at the machine that runs the machine that's looking at you." in panel
+        vm.stdin.write(b"\x1b[A"*2 + b"\x1b[B"*2 + b"\x1b[D\x1b[C"*2 + b"ba"); vm.stdin.flush()
+        flock = read_until(vm.stdout, b"Esc/q back\r\n")
+        assert flock.count(b"(o)> ") == 8 and b"MURDER MODE" in flock
+        vm.stdin.write(b"qcalc 6*7\r"); vm.stdin.flush()
+        reply = read_until(vm.stdout, PROMPT)
+        if b"42\r\n" not in reply: reply += read_until(vm.stdout, PROMPT)
+        assert b"42\r\n" in reply
+        print("PASS: QEMULauncher reflection, Konami flock and one-key return to the serial shell")
+        for name in ["0-splash", "1-boot", "4-buttons-status", "8-nest-qemu"]: record(PROOF / (name + ".ppm"))
     finally:
         vm.terminate()
         vm.wait()

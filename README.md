@@ -37,6 +37,10 @@ starts in a Corvus serial shell with `help`, `about`, `crow`, `clear` and
 driven by a virtio tablet, mirroring the serial shell. The current board is
 QEMU virt. Dependencies: THIRD_PARTY.md. Design: docs/graphics.md.
 
+## Features
+
+- **Nest** shows guest activity and host CPU usage, explains each task and what stopping it would do, and answers follow-up questions locally.
+
 ## Web edition
 
 Get Corvus: https://gabe-maxxing.github.io/corvus-noctis/ picks the right
@@ -87,6 +91,46 @@ screendumps to target/proof/):
 
 ```sh
 python3 tools/prove_pointer.py
+```
+
+## Nest task viewer
+
+Type `nest` or tap **NEST** to browse Corvus and the host from the same screen. Use ↑/↓ and
+Enter, or tap a row. Esc or `q` goes back one screen. Press `s` to sort by name or activity,
+`d` to ask Dio, or `r` for a fresh snapshot. The green, yellow and red badges describe the likely impact of
+stopping a task. All controls are read-only.
+
+The six guest rows count work since boot: shell submissions, console writes
+and viewer redraws, tablet events, UART input bytes, observed timer ticks,
+and bridge messages. These are activity counts. In an interactive
+`cargo run --release` session the Python bridge also samples `ps` on macOS
+or Linux, ranks by %CPU, and appends up to 15 rows with %CPU and %MEM.
+The bridge also reports the local clock and, when available on macOS, the battery percentage.
+
+Opening a known entry immediately shows WHAT, WHY and STOP. Unknown names
+can use a local Ollama model. Run `ollama pull gemma3:270m` once, or set
+`NEST_MODEL` to an installed model before launching Corvus. Model answers
+are marked **(AI guess)**. Invalid replies and offline inference show
+**unknown, ask dio**. Enter on **Ask dio** requests a longer local answer.
+
+The web edition measures its own shell, canvas, pointer, timer and Dio activity.
+To inspect host processes there, save a bridge snapshot and choose **Open host
+snapshot** in the Nest list:
+
+```sh
+python3 tools/diogenes_bridge.py --nest-snapshot > nest.txt
+```
+
+The file stays in the tab. The browser uses the same Rust knowledge table.
+For unknown entries it tries WebLLM's SmolLM2-135M locally (model assets
+download on first use), then Ollama's `gemma3:270m` on loopback. For the
+hosted web edition, allow its origin in `OLLAMA_ORIGINS` on your Ollama server.
+
+To reproduce the live QEMU acceptance check on a Mac running a UTM guest
+whose launcher is in the host's top 15:
+
+```sh
+python3 tools/prove_nest.py QEMULauncher --ask --flock
 ```
 
 ## Try the touch console

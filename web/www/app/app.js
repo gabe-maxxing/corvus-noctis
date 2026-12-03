@@ -3,6 +3,7 @@
 // pointer events.
 import init, * as corvus from "./pkg/corvus_web.js";
 import * as dioModule from "./dio.js";
+import { connectNest } from "./nest.js";
 
 var canvas = document.getElementById("screen");
 var ctx = canvas.getContext("2d");
@@ -19,9 +20,25 @@ var listeners = []; // other modules (tour, chips) hear about every submitted li
 export var COLS = 76;
 export var HELP = { x: 572, y: 16, w: 212, h: 120 };
 
+// The bitmap and the tap target live in Rust. Paint the supplied vector icon
+// inside the web launcher's left margin after copying the framebuffer.
+var nestIcon = new Image();
+nestIcon.onload = function () { if (wasm) draw(); };
+nestIcon.src = "../icons/nest-icon.svg";
+var nestImport = document.getElementById("nest-import");
+window.corvusNestLabel = function (text) {
+  canvas.setAttribute("aria-label", text);
+  if (text === "Corvus OS console" || status.textContent.indexOf("Loading local Nest model") === 0) setStatus("running");
+};
+connectNest(corvus, setStatus);
+
 export function draw() {
+  nestImport.hidden = !corvus.nest_list();
   var bytes = new Uint8ClampedArray(wasm.memory.buffer, corvus.pixels(), W * H * 4);
   ctx.putImageData(new ImageData(bytes, W, H), 0, 0);
+  if (!corvus.nest_active() && nestIcon.complete && nestIcon.naturalWidth) {
+    ctx.drawImage(nestIcon, 406, 61, 36, 36);
+  }
 }
 
 export function onCommand(fn) { listeners.push(fn); }
@@ -51,7 +68,7 @@ export function webCommand(name, fn) { webCommands[name] = fn; }
 
 // Kernel shell commands (src/shell.rs) and the web-only ones, for suggestions.
 // Same vocabulary as COMMANDS in src/shell.rs, plus the web-only `tour`.
-export var KNOWN = ["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "tour"];
+export var KNOWN = ["help", "about", "crow", "clear", "echo", "calc", "dio", "history", "exit", "tour", "nest"];
 
 /// Closest known command (Levenshtein), like the kernel's "Did you mean".
 export function closest(word) {
@@ -132,7 +149,7 @@ function enter() {
 
 /// Types a whole command and presses Enter, like a person would.
 export function run(command) {
-  if (busy) return;
+  if (busy || corvus.nest_active()) return;
   while (line.length) backspace();
   type(command);
   enter();
@@ -141,7 +158,7 @@ export function run(command) {
 
 /// Puts text on the input line without running it.
 export function prefill(text) {
-  if (busy) return;
+  if (busy || corvus.nest_active()) return;
   while (line.length) backspace();
   type(text);
   draw();
@@ -223,8 +240,24 @@ webCommand("dio", function (question) {
 });
 
 // --- input ---------------------------------------------------------------
+// Keep modal keys out of shell history and the web-only command mirror.
+document.addEventListener("keydown", function (event) {
+  if (!wasm || !corvus.nest_active() || event.altKey || event.metaKey || event.ctrlKey ||
+      (event.target !== input && event.target !== canvas && event.target !== document.body)) return;
+  var keys = { ArrowUp: [27,91,65], ArrowDown: [27,91,66], Enter: [13],
+    ArrowLeft: [27,91,68], ArrowRight: [27,91,67], Escape: [27], q: [113], s: [115], S: [115], d: [100], D: [100], r: [114], R: [114] };
+  var bytes = keys[event.key];
+  if (!bytes && event.key && event.key.length === 1) bytes = [event.key.charCodeAt(0)];
+  if (!bytes) return;
+  event.preventDefault();
+  event.stopPropagation();
+  bytes.forEach(function (byte) { corvus.key(byte); });
+  draw();
+}, true);
 input.addEventListener("input", function () {
-  type(input.value);
+  if (corvus.nest_active()) {
+    for (var i = 0; i < input.value.length; i++) corvus.key(input.value.charCodeAt(i));
+  } else { type(input.value); }
   input.value = "";
   draw();
 });
@@ -237,6 +270,7 @@ input.addEventListener("keydown", function (event) {
 });
 form.addEventListener("submit", function (event) {
   event.preventDefault();
+  if (corvus.nest_active()) { corvus.key(13); draw(); return; }
   type(input.value);
   input.value = "";
   enter();
@@ -252,9 +286,11 @@ var down = false;
 function press(clientX, clientY) {
   if (busy) return;
   var p = toFramebuffer(clientX, clientY);
-  if (hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
+  var wasNest = corvus.nest_active();
+  if (!wasNest && hitsHelp(p)) line = ""; // HELP clears the line, like the kernel
   down = true;
   corvus.pointer(p[0], p[1], true);
+  if (!wasNest && corvus.nest_active()) { line = ""; dioMode = false; setPrompt(); }
   draw();
   if (!hitsHelp(p)) input.focus();
 }

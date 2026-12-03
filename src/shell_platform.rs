@@ -73,3 +73,53 @@ pub fn cancelled() -> bool {
     #[cfg(not(target_os = "none"))]
     { false }
 }
+
+/// Nest owns the whole screen; keep its serial transcript out of terminal history.
+pub fn nest_serial(text: &str) {
+    #[cfg(target_os = "none")]
+    crate::uart::print(text);
+    #[cfg(test)]
+    print(text);
+    #[cfg(target_arch = "wasm32")]
+    let _ = text;
+}
+
+pub fn nest_screen(view: &super::nest::Nest) {
+    #[cfg(any(target_os = "none", target_arch = "wasm32"))]
+    if let Some(console) = crate::screen() {
+        if view.page == super::nest::Page::Closed {
+            console.restore_terminal();
+        } else {
+            console.draw_nest(view);
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    { crate::state().nest_dirty = true; crate::describe_nest(view); }
+    #[cfg(test)]
+    let _ = view;
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = corvusNestRequest)]
+    fn browser_nest_request(op: &str, id: u32, name: &str, context: &str);
+}
+
+pub fn nest_request(op: &str, id: u32, name: &str, context: &[&str]) {
+    super::nest::count(super::nest::Unit::Bridge);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        #[cfg(target_os = "none")]
+        let send = crate::uart::protocol;
+        #[cfg(test)]
+        let send = print;
+        send("\x1eNEST "); send(op); send(" ");
+        send(calc::format(id as i64, &mut [0;20]));
+        if !name.is_empty() { send(" "); send(name); }
+        if !context.is_empty() { send("\t"); for part in context { send(part); } }
+        send("\n");
+    }
+    #[cfg(target_arch = "wasm32")]
+    browser_nest_request(op, id, name, &context.concat());
+}

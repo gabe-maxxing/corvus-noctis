@@ -101,4 +101,115 @@ fn shell_contract() {
     assert!(!s.dio_online); assert_eq!(take(), "");
     input(&mut s,b"\x1ethe answer\x1f"); assert!(take().contains("the answer"));
 
+    use shell::nest::{count, Unit};
+    for unit in [Unit::Display, Unit::Pointer, Unit::Serial] { count(unit); }
+    s.run_as_typed("nest"); let list = take();
+    assert!(list.contains("> shell") && list.contains("tablet  1 ticks"));
+    assert!(!list.ends_with("corvus> "));
+    assert!(matches!(s.nest.hit(150,160), Some(shell::nest::Action::Open(1))));
+    assert!(s.nest.hit(790,160).is_none());
+    input(&mut s, b"\n\x1b[B\x1b[B\r\n");
+    let detail = take();
+    assert!(detail.contains("tablet\nWHAT") && detail.contains("\nWHY") && detail.contains("\nSTOP"));
+    input(&mut s, b"\x1b"); s.tick(200_100);
+    assert!(take().contains("> tablet"));
+    input(&mut s, b"qcalc 6*7\r");
+    assert!(take().ends_with("42\ncorvus> "));
+
+    s.run_as_typed("nest"); let list = take(); assert!(list.contains("\x1eNEST LIST 2\n"));
+    input(&mut s,b"\x1eNEST_LIST 1\n9.0 1.0 stale\x1f");
+    assert_eq!(take(), "");
+    input(&mut s,b"\x1eNEST_LIST 2\n3.5 1.0 QEMULauncher\nbroken\x1f");
+    assert_eq!(s.nest.len(), 6); assert_eq!(take(), "");
+    input(&mut s,b"\x1eNEST_LIST 2\n3.5 1.0 QEMULauncher\n1.1 0.2 Google Chrome Helper (Renderer)\x1f");
+    assert!(take().contains("3.5% / 1.0%"));
+    for _ in 0..6 { input(&mut s,b"\x1b[B"); take(); }
+    input(&mut s,b"\r"); let detail = take();
+    assert!(detail.contains("QEMULauncher\nWHAT  QEMU running a virtual machine. Probably Corvus OS, so: me."));
+    assert!(!detail.contains("\x1eNEST"));
+    input(&mut s,b"q\x1b[B\r"); assert!(take().contains("One Chrome tab or extension."));
+    input(&mut s,b"qq"); take();
+
+    s.run_as_typed("nest"); take();
+    input(&mut s,b"\x1eNEST_LIST 3\n8.0 0.3 unfamiliar worker\x1f"); take();
+    s.nest_action(shell::nest::Action::Open(6));
+    assert!(take().contains("\x1eNEST GUESS 1 unfamiliar worker\tCPU 8.0%, memory 0.3%\n"));
+    input(&mut s,b"\x1eNEST_GUESS 1\nWHAT: A worker.\nWHY: CPU cycles.\nSTOP: Work may pause.\x1f");
+    let guessed = take(); assert!(guessed.contains("(AI guess)") && guessed.contains("WHAT  A worker."));
+    input(&mut s,b"\r"); let followup = take();
+    assert!(followup.contains("NEST MORE 2 unfamiliar worker\t(AI guess) WHAT: A worker. WHY: CPU cycles. STOP: Work may pause."));
+    input(&mut s,b"q\x1eNEST_MORE 2\nlate\x1f"); assert!(!take().contains("late"));
+    input(&mut s,b"q\r"); take();
+    let invalid = format!("\x1eNEST_GUESS 3\nWHAT: {}\nWHY: busy\nSTOP: pause\x1f", "word ".repeat(21));
+    input(&mut s,invalid.as_bytes()); let offline = take();
+    assert!(offline.contains("unknown, ask dio") && !offline.contains("(AI guess)"));
+    input(&mut s,b"q\r"); take(); s.tick(300_000);
+    assert!(take().contains("unknown, ask dio"));
+    input(&mut s,b"qq"); take();
+
+    s.run_as_typed("nest"); take();
+    let rows = (0..15).map(|n| format!("1.0 0.9 host-{n}")).collect::<Vec<_>>().join("\n");
+    // A clipped serial frame cannot install a partial snapshot.
+    let overflow = format!("\x1eNEST_LIST 4\n{}{}junk\x1f", rows, " ".repeat(2048));
+    input(&mut s, overflow.as_bytes()); assert_eq!(s.nest.len(), 6);
+    input(&mut s, format!("\x1eNEST_LIST 4\n{rows}\x1f").as_bytes()); take();
+    assert_eq!(s.nest.len(), 21);
+    for _ in 0..2 {
+        let next = s.nest.hit(700,550).unwrap();
+        s.nest_action(next); take();
+    }
+    input(&mut s,b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B");
+    assert!(take().contains("> host-14"));
+    let previous = s.nest.hit(525,550).unwrap();
+    s.nest_action(previous); assert!(take().contains("> host-2"));
+    input(&mut s,b"\r\x1bq"); assert!(take().ends_with("corvus> "));
+    s.run_as_typed("nest"); take();
+    input(&mut s,b"\x1eNEST_LIST 5\n9.9 0.1 zebra\n100.0 0.1 alpha\x1f"); take();
+    input(&mut s,b"\x1eNEST_ENV 5\n12777 5\x1f"); assert!(take().contains("03:32  Battery 5%"));
+    input(&mut s,b"\x1eNEST_ENV 4\n100 99\x1f"); assert_eq!(s.nest.battery, Some(5));
+    s.tick(303_000); assert_eq!(s.nest.host_minute(), Some(213)); take();
+    input(&mut s,b"s"); assert_eq!(s.nest.name(0), "alpha"); assert_eq!(s.nest.sort_button(), "Sort CPU");
+    let button = s.nest.hit(390,550).unwrap(); s.nest_action(button);
+    assert_eq!((s.nest.name(0),s.nest.name(1)), ("alpha","zebra"));
+    input(&mut s,b"d"); assert!(take().contains("NEST MORE"));
+    input(&mut s,b"qqq"); take();
+
+    use shell::nest::{eggs::Scene, Action};
+    s.run_as_typed("kill corvus"); assert!(take().contains("You can't kill a crow. It remembers your face."));
+    s.run_as_typed("caw"); assert!(take().lines().count() >= 3);
+    s.run_as_typed("nest --help"); let help = take();
+    assert!(help.contains("d ask dio") && !help.contains("lantern") && !help.contains("MURDER"));
+    s.run_as_typed("nest --lantern"); assert!(take().contains("I am looking for a man."));
+    input(&mut s, b"\x1eNEST_LIST 6\n80.0 0.1 QEMULauncher\n8.0 1.0 harrie\n6.0 1.0 whitney\n4.0 0.1 cargo\n2.0 0.5 kernel_task\n1.0 0.2 rustc\x1f"); take();
+    assert!(s.nest.dim(7) && !s.nest.dim(8));
+    assert_eq!(s.nest.row_note(9), "(building me)"); assert_eq!(s.nest.row_note(11), "(building me)");
+    s.nest_action(Action::Open(7)); take(); input(&mut s,b"q"); assert!(take().contains("U・ᴥ・U  woof. hotspot secured."));
+    input(&mut s,b"\x1b[B"); assert!(take().contains("Whitney doesn't sleep."));
+    s.nest_action(Action::Open(10)); take(); input(&mut s,b"d"); assert!(take().contains("Stand out of my light."));
+    input(&mut s,b"qq"); take();
+    s.nest_action(Action::Open(6)); assert!(take().contains("That's me.")); assert_eq!(s.nest.scene().0,Scene::Blink);
+    let konami = b"\x1b[A\x1b[A\x1b[B\x1b[B\x1b[D\x1b[C\x1b[D\x1b[Cba";
+    input(&mut s,konami); let flock=take(); assert_eq!(flock.matches("(o)> ").count(),8); assert!(flock.contains("MURDER MODE"));
+    input(&mut s,b"\x1b"); s.tick(303_100); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    input(&mut s,b"???????"); assert!(take().contains("philosophy: Diogenes, unpaid"));
+    s.tick(305_000); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    s.tick(363_101); assert_eq!(s.nest.scene().0,Scene::Peck); assert!(take().contains("peck, peck"));
+    input(&mut s,b"x"); assert_eq!(s.nest.scene().0,Scene::Still); take();
+    input(&mut s,b"s"); take(); input(&mut s,b"\x1eNEST_ENV 6\n12779 5\x1f");
+    assert!(take().contains("THE NEST IS COLD")); assert_eq!(s.nest.name(0),"QEMULauncher");
+    assert_eq!(s.nest.footer(),"Feed the crow. Or close the top 3.");
+    s.tick(364_101); assert_eq!(s.nest.footer(),"caw."); take();
+    s.tick(424_101); assert_ne!(s.nest.footer(),"caw."); take();
+    input(&mut s,b"q"); assert!(take().ends_with("corvus> "));
+
+}
+
+#[test]
+fn longest_known_process_prefix() {
+    use shell::nest_kb::lookup;
+    assert_eq!(lookup("/usr/local/bin/GOOGLE chrome HELPER (gpu) 2").unwrap().name, "Google Chrome Helper (GPU)");
+    assert_eq!(lookup("mDs_Stores-extra").unwrap().name, "mds_stores");
+    assert_eq!(lookup("CoM.Apple.Virtualization.VirtualMachine").unwrap().name, "Virtual Machine Service");
+    assert_eq!(lookup("harrie-hotspot").unwrap().name, "harrie");
+    assert!(lookup("new-🪺").is_none());
 }

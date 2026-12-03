@@ -2,6 +2,8 @@
 //! a large HELP button and a bitmap text terminal mirroring the serial shell.
 
 use crate::frames::Frames;
+#[path = "nest_ui.rs"]
+mod nest_ui;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "noctis_ui.rs"]
 mod noctis_ui;
@@ -70,6 +72,23 @@ pub struct Console {
 }
 
 impl Console {
+    fn mark(&mut self, x: usize, y: usize, scale: usize, phase: usize) {
+        let crow = ["          XXX     ", "        XXXXXXX   ", " XXXXX XXXXoXXXX> ",
+            "XXXXXXXXXXXXXXX   ", " XXXXXXXXXXXXX    ", "   XXXXXXXXX      ",
+            "     XXXXX        ", "     XX XX        ", "    XX   XX       "];
+        for (row, line) in crow.iter().enumerate() {
+            for (col, byte) in line.bytes().enumerate() {
+                if byte == b' ' { continue; }
+                let color = if byte == b'o' { PALETTE[15] } else if phase % 2 == 1 && col < 5 { PALETTE[13] } else { GOLD };
+                self.fb.fill(x + col * scale, y + row * scale, scale, scale, color);
+            }
+        }
+        let (lx, ly) = (x + 14 * scale, y + 7 * scale);
+        self.fb.fill(lx, ly, scale * 3, scale * 3, PURPLE);
+        self.fb.fill(lx + scale, ly + scale, scale, scale, if phase % 2 == 0 { GOLD } else { PALETTE[15] });
+    }
+
+
     pub fn new() -> Console {
         Console {
             fb: Framebuffer,
@@ -110,6 +129,7 @@ impl Console {
             .draw(&mut self.fb);
         self.fb.fill(0, 146, WIDTH, 2, PURPLE);
         self.draw_help_button(false);
+        self.nest_launcher();
         self.redraw_cursor(true);
     }
 
@@ -201,6 +221,7 @@ impl Console {
     /// Accepts the same byte stream as the serial port, including the small
     /// set of ANSI sequences the shell emits (colour and clear screen).
     pub fn write_byte(&mut self, byte: u8) {
+        crate::shell::nest::count(crate::shell::nest::Unit::Display);
         match self.escape {
             Escape::Start => {
                 self.escape = if byte == b'[' { Escape::Params } else { Escape::None };
