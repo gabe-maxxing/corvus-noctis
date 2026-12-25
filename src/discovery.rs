@@ -18,6 +18,7 @@ fn checksum(bytes: &[u8]) -> bool {
 fn table(map: &impl MemoryMap, address: u64, len: usize) -> Option<&[u8]> {
     use boot::MemoryType as M;
     let end = address.checked_add(len as u64)?;
+    usize::try_from(end).ok()?;
     if address == 0
         || len > 1024 * 1024
         || !map.entries().any(|d| {

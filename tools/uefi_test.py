@@ -16,8 +16,9 @@ def test(arch, keyboard, storage=False, blt=False, fault=False):
             nvram = '/usr/share/AAVMF/AAVMF_VARS.fd'
             machine, cpu = 'virt', 'cortex-a72'
         else:
-            code = '/usr/share/OVMF/OVMF_CODE_4M.fd'
-            nvram = '/usr/share/OVMF/OVMF_VARS_4M.fd'
+            prefix = '/usr/share/OVMF/OVMF32' if arch == 'i386' else '/usr/share/OVMF/OVMF'
+            code = prefix + '_CODE_4M.fd'
+            nvram = prefix + '_VARS_4M.fd'
             machine = 'q35,i8042=off' if keyboard == 'usb' else 'q35'
             cpu = 'max'
         cmd = [f'qemu-system-{arch}', '-machine', machine, '-cpu', cpu,
@@ -78,11 +79,12 @@ def test(arch, keyboard, storage=False, blt=False, fault=False):
 
 if __name__ == '__main__':
     cases = {
+        'ia32': ('i386', 'usb'),
         'ps2': ('x86_64', 'ps2'),
         'usb': ('x86_64', 'usb', True),
         'arm': ('aarch64', 'usb'),
         'blt': ('aarch64', 'usb', False, True),
         'fault': ('x86_64', 'ps2', False, False, True),
     }
-    for case in sys.argv[1:] or ['ps2', 'usb', 'arm', 'blt']:
+    for case in sys.argv[1:] or ['ia32', 'ps2', 'usb', 'arm', 'blt']:
         test(*cases[case])

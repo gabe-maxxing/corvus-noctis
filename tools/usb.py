@@ -18,7 +18,7 @@ def run(*args):
 
 def build():
     loaders = {}
-    for arch, suffix in [('x86_64', 'X64'), ('aarch64', 'AA64')]:
+    for arch, suffix in [('x86_64', 'X64'), ('aarch64', 'AA64'), ('i686', 'IA32')]:
         target = arch + '-unknown-uefi'
         run('cargo', 'build', '--locked', '--release', '--target', target)
         loaders[suffix] = TARGET / target / 'release/corvus-os.efi'
