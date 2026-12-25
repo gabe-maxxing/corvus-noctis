@@ -7,6 +7,49 @@ fn main() -> Status {
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(handle).unwrap();
     let mode = gop.current_mode_info();
     let mut fb = gop.frame_buffer();
+    assert!(mode.stride() >= 320 && fb.size() >= mode.stride() * 64 * 4);
+    unsafe {
+        PANIC_FB = (fb.as_mut_ptr().cast(), mode.stride());
+    }
+    use uefi::mem::memory_map::MemoryMap;
+    let map = boot::memory_map(boot::MemoryType::LOADER_DATA).unwrap();
+    assert!(map
+        .entries()
+        .any(|d| d.ty == boot::MemoryType::CONVENTIONAL));
+    assert!(arch::init() > 0);
+    arch::serial("CPU OK\n");
+    message("CORVUS UEFI");
+    arch::serial("CORVUS UEFI\n");
+    loop {
+        boot::stall(core::time::Duration::from_millis(10));
+    }
+}
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    fatal()
+}
+
+static mut PANIC_FB: (*mut u32, usize) = (core::ptr::null_mut(), 0);
+fn fatal() -> ! {
+    unsafe {
+        let (base, stride) = PANIC_FB;
+        if !base.is_null() {
+            for y in 0..64 {
+                for x in 0..320 {
+                    base.add(y * stride + x).write_volatile(0x9c0020);
+                }
+            }
+        }
+    }
+    message("CORVUS PANIC");
+    arch::serial("PANIC\n");
+    loop {
+        core::hint::spin_loop()
+    }
+}
+
+fn message(text: &str) {
     use embedded_graphics::mono_font::ascii::FONT_10X20;
     use embedded_graphics::mono_font::MonoTextStyle;
     use embedded_graphics::prelude::*;
@@ -31,28 +74,19 @@ fn main() -> Status {
             Ok(())
         }
     }
-    let size = fb.size();
+    let (ptr, stride) = unsafe { PANIC_FB };
+    if ptr.is_null() {
+        return;
+    }
     let mut out = Output(
-        unsafe { core::slice::from_raw_parts_mut(fb.as_mut_ptr(), size) },
-        mode.stride(),
+        unsafe { core::slice::from_raw_parts_mut(ptr.cast(), stride * 64 * 4) },
+        stride,
     );
     Text::new(
-        "CORVUS UEFI",
+        text,
         Point::new(12, 30),
         MonoTextStyle::new(&FONT_10X20, embedded_graphics::pixelcolor::Rgb888::WHITE),
     )
     .draw(&mut out)
     .unwrap();
-    arch::serial("CORVUS UEFI\n");
-    loop {
-        boot::stall(core::time::Duration::from_millis(10));
-    }
-}
-
-#[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    arch::serial("PANIC\n");
-    loop {
-        core::hint::spin_loop()
-    }
 }
