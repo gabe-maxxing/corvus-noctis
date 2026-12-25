@@ -45,3 +45,30 @@ jobs:
         with:
           name: corvus-os-kernel
           path: target/aarch64-unknown-none-softfloat/release/corvus-os
+
+  uefi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-uefi,aarch64-unknown-uefi
+      - name: Install firmware and emulator
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf mtools
+      - name: Build and boot the dual-architecture USB image
+        run: |
+          python3 tools/usb.py
+          python3 tools/uefi_test.py
+      - name: Verify the x64 invalid-opcode panic path separately
+        run: |
+          cargo build --locked --release --target x86_64-unknown-uefi --features fault-test
+          mkdir -p target/fault/EFI/BOOT
+          cp target/x86_64-unknown-uefi/release/corvus-os.efi target/fault/EFI/BOOT/BOOTX64.EFI
+          python3 tools/uefi_test.py fault
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corvus-uefi
+          path: target/corvus-usb.img
