@@ -16,6 +16,7 @@ fn main() -> Status {
     assert!(rate > 0);
     arch::serial("CPU OK\n");
     discovery::scan(&map);
+    discovery::storage();
     let start = arch::ticks();
     let logo = Frames::load().filter(|f| f.width <= 112 && f.height <= 84);
     let mut console = Console::new();

@@ -120,3 +120,63 @@ pub fn scan(map: &impl MemoryMap) {
         }
     }
 }
+
+// No block writes, resets, filesystem mounting or data logging. Restrict
+// diagnostics to a single logical block on whole SATA/NVMe paths.
+pub fn storage() {
+    use boot::OpenProtocolAttributes::GetProtocol;
+    use uefi::proto::{
+        device_path::{DevicePath, DeviceSubType as Sub, DeviceType},
+        media::block::BlockIO,
+    };
+    #[repr(align(4096))]
+    struct Sector([u8; 4096]);
+    let Ok(handles) = boot::find_handles::<BlockIO>() else {
+        return;
+    };
+    for h in handles {
+        // Drop the firmware-owned path before any I/O. Never take exclusive
+        // ownership of a device that may contain another OS.
+        let Ok(path) = (unsafe { boot::open_protocol::<DevicePath>(params(h), GetProtocol) })
+        else {
+            continue;
+        };
+        let transport = path
+            .node_iter()
+            .filter(|n| n.device_type() == DeviceType::MESSAGING)
+            .last()
+            .map(|n| n.sub_type());
+        drop(path);
+        let name = match transport {
+            Some(Sub::MESSAGING_NVME_NAMESPACE) => "NVMe",
+            Some(Sub::MESSAGING_SATA) => "SATA",
+            _ => continue,
+        };
+        let Ok(dev) = (unsafe { boot::open_protocol::<BlockIO>(params(h), GetProtocol) }) else {
+            continue;
+        };
+        let m = dev.media();
+        let size = m.block_size() as usize;
+        if m.is_logical_partition()
+            || !m.is_media_present()
+            || m.is_removable_media()
+            || !(512..=4096).contains(&size)
+            || !size.is_power_of_two()
+            || m.io_align() > 4096
+            || (m.io_align() > 1 && !m.io_align().is_power_of_two())
+        {
+            continue;
+        }
+        let mut sector = Sector([0; 4096]);
+        if dev
+            .read_blocks(m.media_id(), 0, &mut sector.0[..size])
+            .is_ok()
+        {
+            serial(name);
+            serial(" read LBA0 OK\n");
+            if sector.0.starts_with(b"CORVUS-QEMU-TEST") {
+                serial("fixture OK\n")
+            }
+        }
+    }
+}

@@ -22,6 +22,14 @@ def test(marker):
         elif "usb" in sys.argv:
             cmd[2] += ",i8042=off"
             cmd.extend(["-device", "qemu-xhci", "-device", "usb-kbd"])
+        if 'storage' in sys.argv:
+            for name, device in [('nv','nvme,serial=CORVUS'),('ata','ide-hd,bus=ide.0')]:
+                disk = pathlib.Path(tmp,name)
+                with disk.open('wb') as file:
+                    file.write(b'CORVUS-QEMU-TEST')
+                    file.truncate(16*1024*1024)
+                cmd.extend(['-drive', f'if=none,id={name},file={disk},format=raw,snapshot=on',
+                            '-device',f'{device},drive={name}'])
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
         try:
             def wait_for(line):
@@ -34,6 +42,10 @@ def test(marker):
                     time.sleep(.1)
                 raise RuntimeError(line)
             wait_for(marker.encode())
+            if 'storage' in sys.argv:
+                for line in (b"ACPI XSDT", b"MCFG", b" AHCI", b" NVMe", b"NVMe read LBA0 OK", b"SATA read LBA0 OK"):
+                    assert line in log.read_bytes(), line
+                assert log.read_bytes().count(b"fixture OK") == 2
             if marker != "PANIC":
                 for key in ["a","b","o","u","t","ret"]:
                     print("sendkey",key, file=proc.stdin, flush=True)
