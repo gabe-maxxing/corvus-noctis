@@ -5,6 +5,7 @@ license = "MIT"
 edition = "2021"
 
 [dependencies]
+fdt = { version = "=0.1.5", optional = true }
 # Text rendering (FONT_10X20) and drawing traits. MIT OR Apache-2.0.
 # Origin and license notes: THIRD_PARTY.md
 embedded-graphics = { version = "=0.8.2", default-features = false }
@@ -15,3 +16,10 @@ panic = "abort"
 [profile.release]
 panic = "abort"
 lto = true
+
+[target.'cfg(target_os = "uefi")'.dependencies]
+uefi = { version = "=0.37.0", features = ["alloc", "global_allocator"] }
+
+[features]
+direct = ["dep:fdt"]
+fault-test = []

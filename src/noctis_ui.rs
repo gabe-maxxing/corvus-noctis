@@ -20,6 +20,7 @@ impl Console {
         self.fb.fill(lx + scale, ly + scale, scale, scale, if phase % 2 == 0 { GOLD } else { PALETTE[15] });
     }
 
+    #[cfg(all(target_os = "none", not(feature = "direct")))]
     pub fn splash(&mut self, elapsed_ms: u64) {
         self.fb.fill(0, 0, WIDTH, HEIGHT, BACKGROUND);
         self.mark(250, 86, 16, (elapsed_ms / 120) as usize);
@@ -53,6 +54,7 @@ impl Console {
         }
     }
 
+    #[cfg(all(target_os = "none", not(feature = "direct")))]
     pub fn hit_button(x: usize, y: usize) -> Option<&'static str> {
         if Self::hits_help(x,y) { return Some("help"); }
         BUTTONS.iter().enumerate().skip(1).find(|(i,_)| x >= 16+i*196 && x < 196+i*196 && (112..148).contains(&y)).map(|(_,b)| b.0)
