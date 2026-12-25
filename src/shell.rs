@@ -32,6 +32,9 @@ fn closest(word: &str) -> &'static str {
 }
 
 pub fn banner() {
+    #[cfg(target_os="uefi")]
+    print("CORVUS / UEFI    type help\n");
+    #[cfg(not(target_os="uefi"))]
     print("\x1b[35m   .__\n   (o )>   C O R V U S\n   / )     ARM64 / SERIAL CONSOLE\n  /_/      type help\n\x1b[0m");
 }
 
@@ -42,6 +45,9 @@ fn command(line: &str) -> bool {
     match line {
         "" => {}
         "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
+        #[cfg(target_os="uefi")]
+        "about" => print("Corvus OS 0.2 | Rust | UEFI GOP\n"),
+        #[cfg(not(target_os="uefi"))]
         "about" => print("Corvus OS 0.2 | Rust bare metal | QEMU virt | ramfb + virtio-tablet\n"),
         "crow" => banner(),
         "clear" => print("\x1b[2J\x1b[H"),

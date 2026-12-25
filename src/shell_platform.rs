@@ -4,7 +4,7 @@ use crate::{calc, print};
 pub enum Effect<'a> { Banner(&'a str), Logo, Draw(usize, usize, usize, usize, u32) }
 
 pub fn render(effect: Effect<'_>) {
-    #[cfg(any(target_os = "none", target_arch = "wasm32"))]
+    #[cfg(any(target_os = "none", target_os = "uefi", target_arch = "wasm32"))]
     if let Some(console) = crate::screen() {
         match effect {
             Effect::Draw(x,y,w,h,color) => console.draw_rect(x,y,w,h,color),
@@ -16,7 +16,7 @@ pub fn render(effect: Effect<'_>) {
             }
         }
     }
-    #[cfg(not(any(target_os = "none", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "none", target_os = "uefi", target_arch = "wasm32")))]
     match effect { Effect::Banner(text) => { let _ = text; }, Effect::Logo => {}, Effect::Draw(x,y,w,h,c) => { let _ = (x,y,w,h,c); } }
 }
 

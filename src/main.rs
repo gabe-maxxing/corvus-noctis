@@ -1,15 +1,10 @@
 #![no_std]
 #![no_main]
 
-#[cfg(target_os = "none")]
 mod calc;
-#[cfg(target_os = "none")]
 mod console;
-#[cfg(target_os = "none")]
 mod frames;
-#[cfg(target_os = "none")]
 mod ramfb;
-#[cfg(target_os = "none")]
 mod shell;
 #[cfg(target_os = "none")]
 mod tablet;
@@ -22,3 +17,34 @@ include!("arch/aarch64/virt.rs");
 mod arch;
 #[cfg(target_os = "uefi")]
 include!("firmware.rs");
+
+use core::cell::UnsafeCell;
+use console::Console;
+use frames::Frames;
+use shell::{banner, Shell};
+
+/// Only the main loop accesses this state: plain global state is sound here.
+struct Global<T>(UnsafeCell<T>);
+unsafe impl<T> Sync for Global<T> {}
+
+static SHELL: Global<Shell> = Global(UnsafeCell::new(Shell::new()));
+
+static CONSOLE: Global<Option<Console>> = Global(UnsafeCell::new(None));
+
+fn screen() -> Option<&'static mut Console> {
+    unsafe { (*CONSOLE.0.get()).as_mut() }
+}
+
+/// Shell output (used by shell.rs): serial (for QEMU debugging and the browser console) and the
+/// bitmap terminal receive the same bytes.
+pub(crate) fn print(text: &str) {
+    #[cfg(target_os="none")]
+    uart::print(text);
+    #[cfg(target_os="uefi")]
+    arch::serial(text);
+    if let Some(console) = screen() {
+        for byte in text.bytes() {
+            console.write_byte(byte);
+        }
+    }
+}

@@ -1,11 +1,7 @@
 
 use core::arch::{asm, global_asm};
-use core::cell::UnsafeCell;
 use core::panic::PanicInfo;
 
-use console::Console;
-use frames::Frames;
-use shell::{banner, Shell};
 use tablet::{Tablet, ABS_MAX, ABS_X, ABS_Y, BTN_LEFT, BTN_TOUCH, EV_ABS, EV_KEY};
 
 global_asm!(
@@ -24,29 +20,6 @@ global_asm!(
     "2:",
     "bl kernel_main",
 );
-
-/// Single-core, interrupt-free kernel: plain global state is sound here.
-struct Global<T>(UnsafeCell<T>);
-unsafe impl<T> Sync for Global<T> {}
-
-static SHELL: Global<Shell> = Global(UnsafeCell::new(Shell::new()));
-
-static CONSOLE: Global<Option<Console>> = Global(UnsafeCell::new(None));
-
-fn screen() -> Option<&'static mut Console> {
-    unsafe { (*CONSOLE.0.get()).as_mut() }
-}
-
-/// Shell output (used by shell.rs): serial (for QEMU debugging and the browser console) and the
-/// bitmap terminal receive the same bytes.
-pub(crate) fn print(text: &str) {
-    uart::print(text);
-    if let Some(console) = screen() {
-        for byte in text.bytes() {
-            console.write_byte(byte);
-        }
-    }
-}
 
 fn ticks() -> (u64, u64) {
     let (count, frequency): (u64, u64);

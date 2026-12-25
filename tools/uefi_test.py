@@ -29,11 +29,14 @@ def test(marker):
                 raise RuntimeError(line)
             wait_for(marker.encode())
             if marker != "PANIC":
-                print("sendkey a", file=proc.stdin, flush=True)
-                wait_for(b"KEY OK")
+                for key in ["a","b","o","u","t","ret"]:
+                    print("sendkey",key, file=proc.stdin, flush=True)
+                    time.sleep(.2)
+                wait_for(b"Rust | UEFI GOP")
             print('screendump', shot, file=proc.stdin, flush=True)
             time.sleep(.5)
-            assert shot.read_bytes().count(b'\xff\xff\xff') > 80
+            color = bytes.fromhex('ffffff' if marker=='PANIC' else 'ffd166')
+            assert shot.read_bytes().count(color) > 80
         finally:
             proc.terminate()
             proc.wait()
