@@ -34,8 +34,8 @@ fn main() -> Status {
         ramfb::backend::flush(&mut gop);
         let ms = arch::ticks().wrapping_sub(start) / rate;
         shell.tick(ms);
-        if let Some(byte) = key() {
-            arch::kernel(|| shell.feed(byte));
+        if let Some(key) = uefi::system::with_stdin(|input| input.read_key().ok().flatten()) {
+            arch::kernel(|| deliver(shell, key));
         } else {
             boot::stall(core::time::Duration::from_millis(2));
         }
@@ -81,10 +81,28 @@ fn fatal() -> ! {
 }
 
 // PS/2 and USB boot keyboards share the firmware console input queue.
-fn key() -> Option<u8> {
-    use uefi::proto::console::text::Key;
-    uefi::system::with_stdin(|input| match input.read_key().ok()?? {
-        Key::Printable(c) => u8::try_from(u16::from(c)).ok().filter(u8::is_ascii),
-        _ => None,
-    })
+use uefi::proto::console::text::{Key, ScanCode};
+fn deliver(shell: &mut Shell, key: Key) {
+    match key {
+        Key::Printable(c) => {
+            if let Some(byte) = u8::try_from(u16::from(c)).ok().filter(u8::is_ascii) {
+                shell.feed(byte);
+            }
+        }
+        Key::Special(ScanCode::UP | ScanCode::DOWN) => {
+            shell.feed(27);
+            shell.feed(b'[');
+            shell.feed(if matches!(key, Key::Special(ScanCode::UP)) {
+                b'A'
+            } else {
+                b'B'
+            });
+        }
+        Key::Special(ScanCode::ESCAPE) => shell.feed(3),
+        Key::Special(ScanCode::FUNCTION_1) => shell.action("help"),
+        Key::Special(ScanCode::FUNCTION_2) => shell.action("dio"),
+        Key::Special(ScanCode::FUNCTION_3) => shell.action("crow"),
+        Key::Special(ScanCode::FUNCTION_4) => shell.action("clear"),
+        _ => {}
+    }
 }

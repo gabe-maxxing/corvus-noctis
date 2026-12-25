@@ -7,8 +7,10 @@ mod frames;
 mod ramfb;
 mod shell;
 #[cfg(target_os = "none")]
+#[path = "arch/aarch64/tablet.rs"]
 mod tablet;
 #[cfg(target_os = "none")]
+#[path = "arch/aarch64/uart.rs"]
 mod uart;
 #[cfg(target_os = "none")]
 include!("arch/aarch64/virt.rs");
@@ -18,8 +20,8 @@ mod arch;
 #[cfg(target_os = "uefi")]
 include!("firmware.rs");
 
-use core::cell::UnsafeCell;
 use console::Console;
+use core::cell::UnsafeCell;
 use frames::Frames;
 use shell::{banner, Shell};
 
@@ -38,9 +40,9 @@ fn screen() -> Option<&'static mut Console> {
 /// Shell output (used by shell.rs): serial (for QEMU debugging and the browser console) and the
 /// bitmap terminal receive the same bytes.
 pub(crate) fn print(text: &str) {
-    #[cfg(target_os="none")]
+    #[cfg(target_os = "none")]
     uart::print(text);
-    #[cfg(target_os="uefi")]
+    #[cfg(target_os = "uefi")]
     arch::serial(text);
     if let Some(console) = screen() {
         for byte in text.bytes() {

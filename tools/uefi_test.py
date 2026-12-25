@@ -11,7 +11,7 @@ def test(arch, keyboard, storage=False, blt=False, fault=False):
     with tempfile.TemporaryDirectory() as tmp:
         log = pathlib.Path(tmp, 'serial')
         shot = pathlib.Path(tmp, 'screen.ppm')
-        if arch == 'aarch64':
+        if arch == "aarch64":
             code = '/usr/share/AAVMF/AAVMF_CODE.fd'
             nvram = '/usr/share/AAVMF/AAVMF_VARS.fd'
             machine, cpu = 'virt', 'cortex-a72'
@@ -30,8 +30,10 @@ def test(arch, keyboard, storage=False, blt=False, fault=False):
         else:
             cmd.extend(['-drive', 'if=none,id=stick,format=raw,file=target/corvus-usb.img,readonly=on',
                         '-device', 'usb-storage,drive=stick'])
-        if arch == 'aarch64':
+        if arch == "aarch64":
             cmd.extend(['-device', 'virtio-gpu-pci' if blt else 'ramfb'])
+        elif keyboard == "ps2" and not fault:
+            cmd.extend(["-vga", "none", "-device", "VGA,xres=1920,yres=1080"])
         if keyboard == 'usb':
             cmd.extend(['-device', 'usb-kbd'])
         if storage:
@@ -66,6 +68,7 @@ def test(arch, keyboard, storage=False, blt=False, fault=False):
             print('screendump', shot, file=proc.stdin, flush=True)
             time.sleep(1)
             color = bytes.fromhex('ffffff' if marker=='PANIC' else 'ffd166')
+            print("GOP", shot.read_bytes().splitlines()[1])
             assert shot.read_bytes().count(color) > 80
         finally:
             proc.terminate()

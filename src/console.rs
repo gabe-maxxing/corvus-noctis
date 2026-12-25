@@ -38,7 +38,7 @@ pub const LOGO_Y: usize = 12;
 #[cfg(target_arch = "wasm32")]
 pub const HELP_BUTTON: (usize, usize, usize, usize) = (572, 16, 212, 120);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "none")]
 pub const HELP_BUTTON: (usize, usize, usize, usize) = (16,112,180,36);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -146,6 +146,7 @@ impl Console {
         self.big_text("HELP", x + (w - text_w) / 2, y + (h - text_h) / 2, scale as u32, label);
     }
 
+    #[cfg(not(target_os = "uefi"))]
     pub fn hits_help(x: usize, y: usize) -> bool {
         let (bx, by, bw, bh) = HELP_BUTTON;
         x >= bx && x < bx + bw && y >= by && y < by + bh
