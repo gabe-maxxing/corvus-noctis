@@ -5,6 +5,8 @@ All dependencies are exact-pinned in `Cargo.toml` (`=x.y.z`) and locked in
 
 | Crate | Version | License | Origin | Why |
 |---|---|---|---|---|
+| uefi | =0.37.0 | MIT OR Apache-2.0 | https://github.com/rust-osdev/uefi-rs | UEFI editions only |
+| fdt | =0.1.5 | MPL-2.0 | [Unmodified source](https://crates.io/api/v1/crates/fdt/0.1.5/download) · [License](https://www.mozilla.org/MPL/2.0/) | Direct boot device trees |
 | embedded-graphics | =0.8.2 | MIT OR Apache-2.0 | https://github.com/embedded-graphics/embedded-graphics (crates.io) | `DrawTarget` trait, text layout, `FONT_10X20` |
 | embedded-graphics-core | 0.4.1 | MIT OR Apache-2.0 | same repo | pulled in by embedded-graphics |
 | az | 1.2.1 | MIT OR Apache-2.0 | https://gitlab.com/tspiteri/az | transitive |
