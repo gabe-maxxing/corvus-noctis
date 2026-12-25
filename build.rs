@@ -7,6 +7,7 @@ const MAX_BYTES: u64 = 512 * 1024;
 
 fn main() {
     println!("cargo:rerun-if-changed=linker.ld");
+    println!("cargo:rerun-if-changed=src/direct.ld");
     println!("cargo:rerun-if-changed=assets/corvus.cvf");
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("corvus.cvf");
     let source = Path::new("assets/corvus.cvf");

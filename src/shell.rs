@@ -32,6 +32,10 @@ fn closest(word: &str) -> &'static str {
 }
 
 pub fn banner() {
+    if let Some(name) = option_env!("CORVUS_DIRECT_PLATFORM") {
+        print("CORVUS / "); print(name); print("    type help\n");
+        return;
+    }
     #[cfg(target_os="uefi")]
     print("CORVUS / UEFI    type help\n");
     #[cfg(not(target_os="uefi"))]
@@ -43,6 +47,10 @@ pub fn banner() {
 fn command(line: &str) -> bool {
     let line = line.trim();
     match line {
+        "about" if option_env!("CORVUS_DIRECT_PLATFORM").is_some() => {
+            print("Corvus OS 0.2 | Rust bare metal | ");
+            print(option_env!("CORVUS_DIRECT_PLATFORM").unwrap_or_default()); print("\n");
+        }
         "" => {}
         "help" => print("help  about  crow  clear  echo <text>  calc <expr>  dio [question]  history\ntime  uptime  mem  color <0-15>  banner <text>\nrepeat <1-32> <command>  sleep <ms>  logo  lantern\n"),
         #[cfg(target_os="uefi")]

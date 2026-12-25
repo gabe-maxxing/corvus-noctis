@@ -1,18 +1,21 @@
 #![no_std]
 #![no_main]
 
+#[cfg(feature = "direct")]
+include!("direct.rs");
+
 mod calc;
 mod console;
 mod frames;
 mod ramfb;
 mod shell;
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", not(feature = "direct")))]
 #[path = "arch/aarch64/tablet.rs"]
 mod tablet;
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", not(feature = "direct")))]
 #[path = "arch/aarch64/uart.rs"]
 mod uart;
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", not(feature = "direct")))]
 include!("arch/aarch64/virt.rs");
 
 #[cfg(target_os = "uefi")]
@@ -40,8 +43,10 @@ fn screen() -> Option<&'static mut Console> {
 /// Shell output (used by shell.rs): serial (for QEMU debugging and the browser console) and the
 /// bitmap terminal receive the same bytes.
 pub(crate) fn print(text: &str) {
-    #[cfg(target_os = "none")]
+    #[cfg(all(target_os = "none", not(feature = "direct")))]
     uart::print(text);
+    #[cfg(feature = "direct")]
+    uart::protocol(text);
     #[cfg(target_os = "uefi")]
     arch::serial(text);
     if let Some(console) = screen() {

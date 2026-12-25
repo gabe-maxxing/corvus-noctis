@@ -2,13 +2,17 @@ use embedded_graphics::pixelcolor::{Rgb888, RgbColor};
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
 
+#[cfg(feature="direct")]
+#[path="simplefb.rs"]
+pub mod backend;
+
 pub const WIDTH: usize = 800;
 pub const HEIGHT: usize = 600;
 
-#[cfg(target_os="none")]
+#[cfg(all(target_os="none",not(feature="direct")))]
 #[path="arch/aarch64/ramfb.rs"]
 mod backend;
-#[cfg(target_os="none")]
+#[cfg(all(target_os="none",not(feature="direct")))]
 pub use backend::init;
 #[cfg(target_os="uefi")]
 #[path="gop.rs"]
