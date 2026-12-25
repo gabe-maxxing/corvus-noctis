@@ -1,3 +1,4 @@
+mod discovery;
 use uefi::{boot, entry, proto::console::gop::GraphicsOutput, Status};
 
 #[entry]
@@ -14,6 +15,7 @@ fn main() -> Status {
     let rate = arch::init();
     assert!(rate > 0);
     arch::serial("CPU OK\n");
+    discovery::scan(&map);
     let start = arch::ticks();
     let logo = Frames::load().filter(|f| f.width <= 112 && f.height <= 84);
     let mut console = Console::new();

@@ -17,7 +17,7 @@ panic = "abort"
 lto = true
 
 [target.'cfg(target_os = "uefi")'.dependencies]
-uefi = "=0.37.0"
+uefi = { version = "=0.37.0", features = ["alloc", "global_allocator"] }
 
 [features]
 fault-test = []
