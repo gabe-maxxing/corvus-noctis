@@ -14,13 +14,19 @@ def test(marker):
                '-drive', 'if=pflash,snapshot=on,format=raw,file=/usr/share/OVMF/OVMF_VARS_4M.fd',
                '-m', '512', '-nic', 'none', '-display', 'none', '-monitor', 'stdio',
                '-serial', f'file:{log}', '-drive', 'format=raw,file=fat:target/esp,readonly=on,if=virtio']
-        if "usb" in sys.argv:
+        if "arm" in sys.argv:
+            cmd[:9] = ["qemu-system-aarch64", "-machine","virt","-cpu","cortex-a72",
+                       "-drive","if=pflash,readonly=on,format=raw,file=/usr/share/AAVMF/AAVMF_CODE.fd",
+                       "-drive","if=pflash,snapshot=on,format=raw,file=/usr/share/AAVMF/AAVMF_VARS.fd",
+                       "-device","virtio-gpu-pci" if "blt" in sys.argv else "ramfb","-device","qemu-xhci","-device","usb-kbd"]
+        elif "usb" in sys.argv:
             cmd[2] += ",i8042=off"
             cmd.extend(["-device", "qemu-xhci", "-device", "usb-kbd"])
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
         try:
             def wait_for(line):
                 for _ in range(600):
+                    if log.exists() and marker != "PANIC" and b"PANIC" in log.read_bytes(): break
                     if log.exists() and line in log.read_bytes():
                         return
                     if proc.poll() is not None:

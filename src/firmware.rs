@@ -22,11 +22,13 @@ fn main() -> Status {
         *CONSOLE.0.get() = Some(console);
     }
     banner();
+    ramfb::backend::flush(&mut gop);
     arch::serial("CORVUS READY\n");
     print("corvus> ");
     let shell = unsafe { &mut *SHELL.0.get() };
     let mut next = 0;
     loop {
+        ramfb::backend::flush(&mut gop);
         let ms = arch::ticks().wrapping_sub(start) / rate;
         shell.tick(ms);
         if let Some(byte) = key() {
@@ -47,7 +49,11 @@ fn main() -> Status {
 }
 
 #[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    if let Some(loc) = info.location() {
+        arch::serial(loc.file());
+        arch::serial(calc::format(loc.line() as i64, &mut [0; 20]));
+    }
     fatal()
 }
 
