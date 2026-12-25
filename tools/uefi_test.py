@@ -14,6 +14,9 @@ def test(marker):
                '-drive', 'if=pflash,snapshot=on,format=raw,file=/usr/share/OVMF/OVMF_VARS_4M.fd',
                '-m', '512', '-nic', 'none', '-display', 'none', '-monitor', 'stdio',
                '-serial', f'file:{log}', '-drive', 'format=raw,file=fat:target/esp,readonly=on,if=virtio']
+        if "usb" in sys.argv:
+            cmd[2] += ",i8042=off"
+            cmd.extend(["-device", "qemu-xhci", "-device", "usb-kbd"])
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
         try:
             def wait_for(line):
@@ -25,6 +28,9 @@ def test(marker):
                     time.sleep(.1)
                 raise RuntimeError(line)
             wait_for(marker.encode())
+            if marker != "PANIC":
+                print("sendkey a", file=proc.stdin, flush=True)
+                wait_for(b"KEY OK")
             print('screendump', shot, file=proc.stdin, flush=True)
             time.sleep(.5)
             assert shot.read_bytes().count(b'\xff\xff\xff') > 80

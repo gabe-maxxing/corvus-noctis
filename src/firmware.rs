@@ -21,6 +21,9 @@ fn main() -> Status {
     message("CORVUS UEFI");
     arch::serial("CORVUS UEFI\n");
     loop {
+        if key() == Some(b"a"[0]) {
+            arch::serial("KEY OK\n");
+        }
         boot::stall(core::time::Duration::from_millis(10));
     }
 }
@@ -89,4 +92,13 @@ fn message(text: &str) {
     )
     .draw(&mut out)
     .unwrap();
+}
+
+// PS/2 and USB boot keyboards share the firmware console input queue.
+fn key() -> Option<u8> {
+    use uefi::proto::console::text::Key;
+    uefi::system::with_stdin(|input| match input.read_key().ok()?? {
+        Key::Printable(c) => u8::try_from(u16::from(c)).ok().filter(u8::is_ascii),
+        _ => None,
+    })
 }
