@@ -15,3 +15,6 @@ panic = "abort"
 [profile.release]
 panic = "abort"
 lto = true
+
+[target.'cfg(target_os = "uefi")'.dependencies]
+uefi = "=0.37.0"

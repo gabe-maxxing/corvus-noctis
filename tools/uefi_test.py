@@ -1,0 +1,36 @@
+"""Boot an isolated, read-only ESP. No host device passthrough."""
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+
+def test(marker):
+    with tempfile.TemporaryDirectory() as tmp:
+        log = pathlib.Path(tmp, 'serial')
+        shot = pathlib.Path(tmp, 'screen.ppm')
+        cmd = ['qemu-system-x86_64', '-machine', 'q35', '-cpu', 'max',
+               '-drive', 'if=pflash,readonly=on,format=raw,file=/usr/share/OVMF/OVMF_CODE_4M.fd',
+               '-drive', 'if=pflash,snapshot=on,format=raw,file=/usr/share/OVMF/OVMF_VARS_4M.fd',
+               '-m', '512', '-nic', 'none', '-display', 'none', '-monitor', 'stdio',
+               '-serial', f'file:{log}', '-drive', 'format=raw,file=fat:target/esp,readonly=on,if=virtio']
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+        try:
+            def wait_for(line):
+                for _ in range(600):
+                    if log.exists() and line in log.read_bytes():
+                        return
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(.1)
+                raise RuntimeError(line)
+            wait_for(marker.encode())
+            print('screendump', shot, file=proc.stdin, flush=True)
+            time.sleep(.5)
+            assert shot.read_bytes().count(b'\xff\xff\xff') > 80
+        finally:
+            proc.terminate()
+            proc.wait()
+            if log.exists():
+                print(log.read_bytes()[-1200:])
+test(sys.argv[1])
