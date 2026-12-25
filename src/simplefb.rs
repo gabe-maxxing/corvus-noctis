@@ -12,14 +12,27 @@ struct Surface {
 static mut FB: Option<Surface> = None;
 
 pub unsafe fn init(tree: &fdt::Fdt) -> Option<()> {
-    let node = tree.find_compatible(&["simple-framebuffer"])?;
+    // Only accept direct children of the root or /chosen. Nested buses
+    // may need address translation before a register is CPU accessible.
+    let node = tree
+        .find_node("/")?
+        .children()
+        .chain(
+            crate::root_child(tree, "chosen")
+                .into_iter()
+                .flat_map(|n| n.children()),
+        )
+        .find(|n| {
+            n.compatible()
+                .is_some_and(|c| c.all().any(|name| name == "simple-framebuffer"))
+        })?;
     if !matches!(
         node.property("status").and_then(|p| p.as_str()),
         None | Some("okay" | "ok")
     ) {
         return None;
     }
-    let region = node.reg()?.next()?;
+    let (address, capacity) = crate::physical_reg(node)?;
     let prop = |name| node.property(name)?.as_usize();
     let (width, height, bytes) = (prop("width")?, prop("height")?, prop("stride")?);
     let rgb = match node.property("format")?.as_str()? {
@@ -28,13 +41,9 @@ pub unsafe fn init(tree: &fdt::Fdt) -> Option<()> {
         _ => return None,
     };
     let len = bytes.checked_mul(height)?;
-    let address = region.starting_address as usize;
-    address.checked_add(len)?;
-    if address == 0
-        || address % 4 != 0
-        || bytes % 4 != 0
+    if bytes % 4 != 0
         || bytes / 4 < width
-        || len > region.size?
+        || len > capacity
         || width == 0
         || height == 0
         || width > 16384

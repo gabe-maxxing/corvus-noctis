@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
+from direct import bios
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'target'
@@ -17,6 +18,7 @@ def run(*args):
 
 
 def build():
+    boot, kernel = bios()
     loaders = {}
     for arch, suffix in [('x86_64', 'X64'), ('aarch64', 'AA64'), ('i686', 'IA32')]:
         target = arch + '-unknown-uefi'
@@ -26,8 +28,11 @@ def build():
         image = Path(tmp) / 'usb.img'
         with image.open('xb') as f:
             # One MBR EFI System Partition, aligned to 1 MiB. LBA addressing.
+            f.write(boot)
+            f.seek(512)
+            f.write(kernel)
             f.seek(446)
-            f.write(struct.pack('<B3sB3sII', 0, bytes.fromhex('202100'), 0xef,
+            f.write(struct.pack('<B3sB3sII', 0x80, bytes.fromhex('202100'), 0xef,
                                 bytes.fromhex('feffff'), START, SECTORS))
             f.seek(510)
             f.write(b'\x55\xaa')

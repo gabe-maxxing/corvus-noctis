@@ -22,7 +22,7 @@ _start:
 
 pub fn init(tree: Option<&fdt::Fdt>) -> u64 {
     tree.and_then(|t| {
-        t.find_node("/cpus")?
+        crate::root_child(t, "cpus")?
             .property("timebase-frequency")?
             .as_usize()
     })

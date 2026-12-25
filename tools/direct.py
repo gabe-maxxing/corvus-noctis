@@ -23,6 +23,20 @@ def build(arch, target, base, extra=()):
     subprocess.run([objcopy, '-O', 'binary', elf, OUT / (arch + '.bin')], check=True)
 
 
+def bios():
+    build('bios', 'i686-unknown-linux-gnu', '0x10000',
+          ['-C', 'linker=rust-lld', '-C', 'linker-flavor=ld.lld',
+           '-C', 'relocation-model=static', '-C', 'link-arg=-static'])
+    kernel = (OUT / 'bios.bin').read_bytes()
+    chunks = (len(kernel) + 32767) // 32768
+    if not 1 <= chunks <= 12:
+        raise ValueError('BIOS kernel too large for low memory')
+    boot = OUT / 'mbr.bin'
+    subprocess.run(['nasm', '-f', 'bin', f'-DCHUNKS={chunks}', '-o', boot,
+                    'src/arch/x86/mbr.asm'], cwd=ROOT, check=True)
+    return boot.read_bytes(), kernel
+
+
 if __name__ == '__main__':
     build('riscv64', 'riscv64imac-unknown-none-elf', '0x80200000')
     build('armv7', 'armv7a-none-eabi', '0x40010000')

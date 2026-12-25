@@ -16,6 +16,7 @@ SECTIONS {
         . += 0x10000;
         __stack_top = .;
     }
+    ASSERT(BASE != 0x10000 || __stack_top <= 0x90000, "BIOS low memory exceeded")
     __image_size = __stack_top - __image_start;
     /DISCARD/ : { *(.eh_frame* .comment .note.* .ARM.exidx* .ARM.extab*) }
 }

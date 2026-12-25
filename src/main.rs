@@ -5,9 +5,14 @@
 include!("direct.rs");
 
 mod calc;
+#[cfg_attr(
+    all(feature = "direct", any(target_arch = "x86", target_arch = "aarch64")),
+    allow(dead_code)
+)]
 mod console;
 mod frames;
 mod ramfb;
+#[cfg_attr(feature = "direct", allow(dead_code))]
 mod shell;
 #[cfg(all(target_os = "none", not(feature = "direct")))]
 #[path = "arch/aarch64/tablet.rs"]

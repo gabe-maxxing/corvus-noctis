@@ -4,8 +4,7 @@ static mut UART: *mut u32 = core::ptr::null_mut();
 
 pub fn bind(tree: Option<&fdt::Fdt>) -> Option<()> {
     let tree = tree?;
-    let path = tree
-        .find_node("/chosen")?
+    let path = crate::root_child(tree, "chosen")?
         .property("stdout-path")?
         .as_str()?
         .split(':')
@@ -13,7 +12,7 @@ pub fn bind(tree: Option<&fdt::Fdt>) -> Option<()> {
     if path.strip_prefix('/')?.contains('/') {
         return None;
     }
-    let node = tree.find_node(path)?;
+    let node = crate::root_child(tree, path.strip_prefix('/')?)?;
     if !node.compatible()?.all().any(|name| name == "arm,pl011") {
         return None;
     }
@@ -23,13 +22,12 @@ pub fn bind(tree: Option<&fdt::Fdt>) -> Option<()> {
     ) {
         return None;
     }
-    let area = node.reg()?.next()?;
-    if area.size? < 28 || area.starting_address.is_null() || area.starting_address as usize % 4 != 0
-    {
+    let (base, len) = crate::physical_reg(node)?;
+    if len < 28 {
         return None;
     }
     unsafe {
-        UART = area.starting_address as *mut u32;
+        UART = base as *mut u32;
     }
     Some(())
 }
